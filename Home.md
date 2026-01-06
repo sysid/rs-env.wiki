@@ -1,55 +1,86 @@
-# rs-env Wiki
+# rsenv Documentation
 
-Welcome to the **rs-env** documentation! This wiki provides comprehensive guidance for hierarchical environment variable management.
+Welcome to the rsenv documentation. rsenv is an opinionated CLI tool for managing development
+environments, sensitive files, and configuration overrides through a unified vault-like system.
 
-## What is rs-env?
+## The Problem
 
-rs-env is a powerful tool for managing environment variables across different configurations using hierarchical inheritance. Child configurations automatically inherit and can override parent values, eliminating duplication while maintaining clear provenance.
+Development projects struggle with three related challenges:
+
+1. **Environment variable duplication** - Copy-pasting configs across `local.env`, `test.env`, `prod.env`
+2. **Secrets living dangerously** - Credentials in project directories, one `git add .` away from disaster
+3. **Override friction** - Swapping files for development, forgetting to swap back
+
+## The Solution
+
+rsenv introduces **Vault** - a project-associated directory that lives *outside* your
+project but is *bidirectionally linked* to it.
+
+```
+project/.envrc ←──symlink──→ vault/dot.envrc
+     │                            │
+     └── RSENV_VAULT points to ───┘
+```
+
+With this single connection, rsenv provides:
+- **Hierarchical environments** - Build complex configs from simple, inheriting pieces
+- **File guarding** - Move sensitive files to vault, leave symlinks behind
+- **File swapping** - Temporary development overrides with automatic tracking
+- **SOPS encryption** - Encrypt guarded contents for backup and sharing
 
 ## Getting Started
 
-New to rs-env? Start here:
+New to rsenv? Start here:
 
 1. **[Quick Start](Quick-Start)** - Get productive in 5 minutes
-2. **[Installation](Installation)** - Install rs-env on your system
-3. **[Core Concepts](Core-Concepts)** - Understand the hierarchy model
+2. **[Installation](Installation)** - Install rsenv on your system
+3. **[Core Concepts](Core-Concepts)** - Understand vaults, linking, and the three capabilities
+4. **[Configuration](Configuration)** - Customize rsenv for your workflow
 
-## Documentation Structure
+## Features
 
-### 📚 Getting Started
-- **[Quick Start](Quick-Start)** - Minimal working example to get you started
-- **[Installation](Installation)** - Installation methods and troubleshooting
-- **[Core Concepts](Core-Concepts)** - Understanding hierarchical environments
+### Environment Management
+- **[Environment Variables](Environment-Variables)** - Hierarchical `.env` files with inheritance
+- **[direnv Integration](Environment-Variables#direnv-integration)** - Automatic environment loading
 
-### 🔧 Core Features
-- **[Building Environments](Building-Environments)** - Using `build` and `files` commands
-- **[Viewing Hierarchies](Viewing-Hierarchies)** - Exploring with `tree`, `branches`, `leaves`
-- **[File Format](File-Format)** - .env file syntax and linking rules
+### Security
+- **[Vault Management](Vault-Management)** - Initialize projects, guard sensitive files
+- **[SOPS Encryption](SOPS-Encryption)** - Encrypt selective content with GPG or Age
 
-### ⚡ Interactive Tools
-- **[Interactive Selection](Interactive-Selection)** - Using `select` and `edit` commands
-- **[Tree Editing](Tree-Editing)** - Side-by-side hierarchy editing with `tree-edit`
+### Development Workflow
+- **[File Overrides](File-Swapping)** - Temporary file overrides for development without polluting
+  the original project
 
-### 🔌 Integrations
-- **[direnv Integration](direnv-Integration)** - Automatic environment activation
-- **[JetBrains IDEs](JetBrains-IDEs)** - IDE integration via EnvFile plugin
-- **[Shell Completion](Shell-Completion)** - bash, zsh, fish, powershell support
+## Quick Command Reference
 
-### 🚀 Advanced
-- **[Managing Links](Managing-Links)** - Programmatic linking with the `link` command
-- **[Complex Hierarchies](Complex-Hierarchies)** - DAG structures, debugging, troubleshooting
+| Command | Description |
+|---------|-------------|
+| `rsenv init` | Initialize vault for current project |
+| `rsenv env build <file>` | Build hierarchical environment |
+| `rsenv env select` | Interactive environment selection |
+| `rsenv guard add <file>` | Move file to vault, create symlink |
+| `rsenv swap in <files>` | Replace with vault versions |
+| `rsenv sops encrypt` | Encrypt vault contents |
+| `rsenv info` | Show project and vault status |
 
-### 📖 Reference
-- **[Command Reference](Command-Reference)** - Complete CLI documentation
+For complete command reference, see [Command Reference](Command-Reference).
+
+## Philosophy
+
+rsenv is **opinionated by design**:
+
+- **One vault per project** - Single source of truth, no confusion
+- **Minimal pollution** - Maximal symlinks change in your project
+- **Defense in depth** - Vault location + symlinks + encryption
+- **Battle tested infra** - [direnv](https://direnv.net), gpg
+
+## Reference
+
+- **[Command Reference](Command-Reference)** - All commands and options
 - **[Troubleshooting](Troubleshooting)** - Common issues and solutions
-- **[Development](Development)** - Building, testing, contributing
+- **[Configuration](Configuration)** - Settings and customization
 
-## Quick Links
+## External Resources
 
-- 🏠 [GitHub Repository](https://github.com/sysid/rs-env)
-- 📦 [crates.io Package](https://crates.io/crates/rs-env)
-- 🐛 [Issue Tracker](https://github.com/sysid/rs-env/issues)
-
-## Contributing
-
-Found an error or want to improve the documentation? Visit the [Development](Development) page for contribution guidelines.
+- [GitHub Repository](https://github.com/sysid/rsenv)
+- [Crates.io](https://crates.io/crates/rsenv)

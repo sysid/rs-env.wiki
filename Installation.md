@@ -1,171 +1,141 @@
 # Installation
 
-Install rs-env on your system using one of the methods below.
+## Requirements
 
-## From crates.io (Recommended)
+- **Rust** 1.70 or later (for cargo install)
+- **direnv** - recommended for automatic environment loading
+- **SOPS** - required for encryption features (optional)
+- **GPG** - required for GPG-based encryption (optional)
 
-The easiest way to install rs-env is via cargo:
+## Install rsenv
+
+### Via Cargo (Recommended)
 
 ```bash
-cargo install rs-env
+cargo install rsenv
 ```
 
-This will download, compile, and install the latest stable version.
+### From Source
+
+```bash
+git clone https://github.com/sysid/rsenv
+cd rsenv/rsenv
+cargo install --path .
+```
 
 ### Verify Installation
 
 ```bash
 rsenv --version
+rsenv info
 ```
 
-## From Source
+## Install direnv
 
-Build and install from the latest source code:
+rsenv works best with [direnv](https://direnv.net/) for automatic environment loading.
+
+### macOS
 
 ```bash
-# Clone the repository
-git clone https://github.com/sysid/rs-env
-cd rs-env/rsenv
-
-# Build and install
-cargo install --path .
+brew install direnv
 ```
 
-### Development Build
-
-For development work with debug symbols:
+### Linux (Debian/Ubuntu)
 
 ```bash
-cd rs-env/rsenv
-cargo build --release
-
-# Binary will be at: target/release/rsenv
+apt install direnv
 ```
 
-## Requirements
+### Hook into Shell
 
-- **Rust**: 1.70 or later
-- **Cargo**: Comes with Rust installation
+Add to your shell config:
 
-Install Rust via [rustup](https://rustup.rs/):
+**bash** (`~/.bashrc`):
+```bash
+eval "$(direnv hook bash)"
+```
+
+**zsh** (`~/.zshrc`):
+```bash
+eval "$(direnv hook zsh)"
+```
+
+**fish** (`~/.config/fish/config.fish`):
+```fish
+direnv hook fish | source
+```
+
+## Install SOPS (Optional)
+
+SOPS is required for vault encryption features.
+
+### macOS
 
 ```bash
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+brew install sops
 ```
 
-## Shell Completion (Optional)
-
-Generate completion scripts for your shell:
-
-### Bash
+### Linux
 
 ```bash
-rsenv --generate bash > ~/.bash_completion.d/rsenv
+# Download from releases
+curl -LO https://github.com/getsops/sops/releases/download/v3.8.1/sops-v3.8.1.linux.amd64
+chmod +x sops-v3.8.1.linux.amd64
+sudo mv sops-v3.8.1.linux.amd64 /usr/local/bin/sops
 ```
 
-### Zsh
+### Verify
 
 ```bash
-rsenv --generate zsh > ~/.zsh/completions/_rsenv
-# Add to .zshrc if needed:
-fpath=(~/.zsh/completions $fpath)
+sops --version
 ```
 
-### Fish
+## Shell Completions
+
+Generate completions for your shell:
 
 ```bash
-rsenv --generate fish > ~/.config/fish/completions/rsenv.fish
+# bash
+rsenv completion bash > ~/.local/share/bash-completion/completions/rsenv
+
+# zsh
+rsenv completion zsh > ~/.zfunc/_rsenv
+# Then add to ~/.zshrc: fpath=(~/.zfunc $fpath)
+
+# fish
+rsenv completion fish > ~/.config/fish/completions/rsenv.fish
+
+# powershell
+rsenv completion powershell > $HOME\Documents\PowerShell\Modules\rsenv\rsenv.psm1
 ```
 
-### PowerShell
+## Initial Configuration
 
-```powershell
-rsenv --generate powershell > rsenv.ps1
-```
-
-See [Shell Completion](Shell-Completion) for more details.
-
-## Troubleshooting
-
-### Command Not Found
-
-If `rsenv` is not found after installation:
-
-1. **Check cargo bin directory is in PATH**:
-   ```bash
-   echo $PATH | grep -o "$HOME/.cargo/bin"
-   ```
-
-2. **Add to PATH** if missing (add to your shell rc file):
-   ```bash
-   export PATH="$HOME/.cargo/bin:$PATH"
-   ```
-
-3. **Restart your shell** or source your rc file:
-   ```bash
-   source ~/.bashrc  # or ~/.zshrc
-   ```
-
-### Compilation Errors
-
-If you encounter compilation errors:
-
-1. **Update Rust** to the latest version:
-   ```bash
-   rustup update
-   ```
-
-2. **Clean and rebuild**:
-   ```bash
-   cargo clean
-   cargo build --release
-   ```
-
-3. **Check Rust version** meets minimum requirement:
-   ```bash
-   rustc --version  # Should be 1.70+
-   ```
-
-### Permission Denied
-
-If you get permission errors during installation:
+Create a global configuration file:
 
 ```bash
-# Don't use sudo with cargo install
-# Instead, ensure ~/.cargo/bin has proper permissions
-chmod -R u+w ~/.cargo
+rsenv config init --global
 ```
 
-## Updating
+This creates `~/.config/rsenv/rsenv.toml`. Edit to set:
+- `vault_base_dir` - where vaults are stored
+- `sops.gpg_key` - GPG key for encryption
+- `editor` - preferred editor
 
-To update to the latest version:
+See [Configuration](Configuration) for details.
 
-```bash
-# If installed from crates.io
-cargo install rs-env --force
-
-# If installed from source
-cd rs-env/rsenv
-git pull
-cargo install --path . --force
-```
-
-## Uninstalling
-
-Remove rs-env from your system:
+## Verify Setup
 
 ```bash
-cargo uninstall rs-env
+# Check configuration
+rsenv config show
+
+# Check paths
+rsenv config path
 ```
 
 ## Next Steps
 
-- **[Quick Start](Quick-Start)** - Get started with your first environment
-- **[Core Concepts](Core-Concepts)** - Understand how rs-env works
-- **[Shell Completion](Shell-Completion)** - Set up shell completions
-
-## Getting Help
-
-- 📖 [Troubleshooting](Troubleshooting) - Common issues and solutions
-- 🐛 [Issue Tracker](https://github.com/sysid/rs-env/issues) - Report bugs
-- 💬 [Discussions](https://github.com/sysid/rs-env/discussions) - Ask questions
+- **[Quick Start](Quick-Start)** - Initialize your first vault
+- **[Core Concepts](Core-Concepts)** - Understand how rsenv works
+- **[Configuration](Configuration)** - Customize settings

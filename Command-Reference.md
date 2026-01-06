@@ -1,459 +1,558 @@
 # Command Reference
 
-Complete reference for all rs-env commands and options.
+Complete reference for all rsenv commands.
 
 ## Global Options
 
-These options work with all commands:
+```bash
+rsenv [OPTIONS] <COMMAND>
+```
 
 | Option | Description |
 |--------|-------------|
-| `-d, --debug` | Enable debug logging (use multiple times for more verbosity) |
-| `--generate <shell>` | Generate shell completion script (bash, zsh, fish, powershell) |
-| `--info` | Display version and configuration information |
-| `-h, --help` | Print help information |
-| `-V, --version` | Print version information |
+| `-v, --verbose` | Enable verbose output |
+| `-C, --project-dir <PATH>` | Project directory (defaults to current) |
+| `--version` | Show version |
+| `--help` | Show help |
 
-### Examples
+## Vault Requirements
+
+Some commands require an initialized vault (`rsenv init`), while others work standalone with just `.env` files.
+
+### Standalone Commands (No Vault Required)
+
+| Command | Description |
+|---------|-------------|
+| `env build` | Build environment from hierarchy |
+| `env envrc` | Write to .envrc (requires rsenv section) |
+| `env tree` | Show environment tree |
+| `env select` | Interactive environment selection |
+| `env files` | List files in hierarchy |
+| `env link` | Link parent-child files |
+| `env unlink` | Remove parent link |
+| `env leaves` | List leaf files |
+| `env branches` | Show all branches |
+| `env edit` | Edit environment file |
+| `env edit-leaf` | Edit leaf and parents |
+| `env tree-edit` | Side-by-side editing |
+| `init` | Create new vault |
+| `config show` | Show merged configuration |
+| `config path` | Show config file paths |
+| `config init --global` | Create global config |
+| `config edit --global` | Edit global config |
+| `sops * --global` | All sops commands with --global flag |
+| `completion` | Generate shell completions |
+
+### Commands Requiring Vault
+
+| Command | Description |
+|---------|-------------|
+| `guard add` | Guard a file (move to vault) |
+| `guard list` | List guarded files |
+| `guard restore` | Restore guarded file |
+| `swap init` | Initialize file for swapping |
+| `swap in` | Swap files in |
+| `swap out` | Swap files out |
+| `swap delete` | Delete swap configuration |
+| `sops encrypt` | Encrypt vault files (without --global) |
+| `sops decrypt` | Decrypt vault files (without --global) |
+| `sops clean` | Clean plaintext files (without --global) |
+| `sops status` | Encryption status (without --global) |
+| `config edit` | Edit vault config (without --global) |
+| `info` | Show project/vault status |
+| `init reset` | Reset (restore files, remove symlink) |
+| `init reconnect` | Reconnect to existing vault |
+
+**Note:** `swap status` and `swap all-out` gracefully return empty results if no vault is found.
+
+## init
+
+Initialize a vault for a project.
 
 ```bash
-# Show version
-rsenv --version
-
-# Enable debug output
-rsenv -d build production.env
-
-# Very verbose debug
-rsenv -ddd build production.env
-
-# Generate bash completion
-rsenv --generate bash > ~/.bash_completion.d/rsenv
-
-# Show info
-rsenv --info
+rsenv init [OPTIONS] [PROJECT]
 ```
 
-## Core Commands
+| Argument | Description |
+|----------|-------------|
+| `PROJECT` | Project directory (defaults to current) |
 
-### `build`
+| Option | Description |
+|--------|-------------|
+| `--absolute` | Use absolute paths for symlinks (default: relative) |
 
-Build complete environment from hierarchy.
-
-**Syntax**:
+**Examples:**
 ```bash
-rsenv build <file>
+rsenv init
+rsenv init ~/myproject
+rsenv init --absolute
 ```
 
-**Arguments**:
-- `<file>` - Environment file to build (required)
+### init reset
 
-**Output**: Export statements ready for sourcing
+Undo initialization: restore guarded files, remove .envrc symlink.
 
-**Examples**:
 ```bash
-# Build environment
-rsenv build production.env
-
-# Load into shell
-source <(rsenv build production.env)
-
-# Save to file
-rsenv build production.env > .env
+rsenv init reset [PROJECT]
 ```
 
-**See**: [Building Environments](Building-Environments)
+| Argument | Description |
+|----------|-------------|
+| `PROJECT` | Project directory (defaults to current) |
 
----
+**Note:** The vault directory is NOT deleted.
 
-### `leaves`
+### init reconnect
 
-List all leaf environment files (files with no children).
+Reconnect a project to an existing vault (re-create .envrc symlink).
 
-**Syntax**:
 ```bash
-rsenv leaves <directory>
+rsenv init reconnect <ENVRC_PATH>
 ```
 
-**Arguments**:
-- `<directory>` - Directory to search (required)
+| Argument | Description |
+|----------|-------------|
+| `ENVRC_PATH` | Path to the `dot.envrc` file in the vault |
 
-**Output**: List of leaf file paths
-
-**Examples**:
+**Example:**
 ```bash
-# Find all leaves
-rsenv leaves .
-
-# Find leaves in subdirectory
-rsenv leaves environments/
-
-# Build all leaves
-for env in $(rsenv leaves .); do
-  rsenv build "$env"
-done
+rsenv init reconnect ~/.rsenv/vaults/myproject-abc123/dot.envrc
 ```
 
-**See**: [Viewing Hierarchies](Viewing-Hierarchies)
+## env
 
----
+Environment variable hierarchy management.
 
-### `tree`
+### env build
 
-Display hierarchical structure of environment files.
+Build hierarchical environment variables.
 
-**Syntax**:
 ```bash
-rsenv tree <directory>
+rsenv env build <FILE>
 ```
 
-**Arguments**:
-- `<directory>` - Directory to visualize (required)
+| Argument | Description |
+|----------|-------------|
+| `FILE` | Leaf env file to build from |
 
-**Output**: Tree structure showing parent-child relationships
-
-**Examples**:
+**Example:**
 ```bash
-# View tree
-rsenv tree .
-
-# View specific directory
-rsenv tree environments/
-
-# Save tree to file
-rsenv tree . > hierarchy.txt
+rsenv env build $RSENV_VAULT/envs/local.env
+source <(rsenv env build local.env)
 ```
 
-**See**: [Viewing Hierarchies](Viewing-Hierarchies)
+### env envrc
 
----
+Write environment to .envrc file (direnv integration).
 
-### `branches`
-
-Show all environment chains as linear paths.
-
-**Syntax**:
 ```bash
-rsenv branches <directory>
+rsenv env envrc <FILE> [OPTIONS]
 ```
 
-**Arguments**:
-- `<directory>` - Directory to search (required)
+| Argument | Description |
+|----------|-------------|
+| `FILE` | Leaf env file to build from |
 
-**Output**: Linear representation of all chains (root → leaf)
+| Option | Description |
+|--------|-------------|
+| `-e, --envrc <PATH>` | Target .envrc file (default: ./.envrc) |
 
-**Examples**:
+### env files
+
+List all files in environment hierarchy.
+
 ```bash
-# View all branches
-rsenv branches .
-
-# View branches in subdirectory
-rsenv branches environments/
+rsenv env files <FILE>
 ```
 
-**See**: [Viewing Hierarchies](Viewing-Hierarchies)
+### env select
 
----
+Interactively select an environment (fuzzy finder).
 
-## Interactive Commands
-
-### `select`
-
-Interactive environment selection with fuzzy finder + direnv update.
-
-**Syntax**:
 ```bash
-rsenv select <directory>
+rsenv env select [DIR]
 ```
 
-**Arguments**:
-- `<directory>` - Directory to search (required)
+| Argument | Description |
+|----------|-------------|
+| `DIR` | Directory to search for env files |
 
-**Behavior**:
-1. Opens fuzzy finder with all `.env` files
-2. User selects file interactively
-3. Builds selected environment
-4. Updates `.envrc` (if using direnv)
-5. Reloads direnv
+### env tree
 
-**Examples**:
+Show environment hierarchy as tree.
+
 ```bash
-# Select from current directory
-rsenv select .
-
-# Select from subdirectory
-rsenv select environments/
+rsenv env tree [DIR]
 ```
 
-**Requirements**: Terminal with TTY support
+### env branches
 
-**See**: [Interactive Selection](Interactive-Selection)
+Show all branches (linear representation).
 
----
-
-### `edit`
-
-Interactive selection and editing of environment files.
-
-**Syntax**:
 ```bash
-rsenv edit <directory>
+rsenv env branches [DIR]
 ```
 
-**Arguments**:
-- `<directory>` - Directory to search (required)
+### env edit
 
-**Behavior**:
-1. Opens fuzzy finder with all `.env` files
-2. User selects file
-3. Opens file in `$EDITOR`
+Edit an environment file (FZF select).
 
-**Environment Variables**:
-- `EDITOR` - Editor to use (default: `vim`)
-
-**Examples**:
 ```bash
-# Edit file in current directory
-rsenv edit .
-
-# Edit with specific editor
-EDITOR=code rsenv edit .
-
-# Edit in subdirectory
-rsenv edit environments/
+rsenv env edit [DIR]
 ```
 
-**Requirements**: Terminal with TTY support, `$EDITOR` set
+### env edit-leaf
 
-**See**: [Interactive Selection](Interactive-Selection)
+Edit a leaf file and all its parents.
 
----
-
-### `tree-edit`
-
-Edit entire hierarchy side-by-side.
-
-**Syntax**:
 ```bash
-rsenv tree-edit <directory>
+rsenv env edit-leaf <FILE>
 ```
 
-**Arguments**:
-- `<directory>` - Directory containing hierarchy (required)
+### env tree-edit
 
-**Behavior**:
-1. Discovers all `.env` files in directory
-2. Opens all files in `$EDITOR` simultaneously
-3. Files arranged hierarchically (parent → child)
+Edit all environment hierarchies side-by-side.
 
-**Environment Variables**:
-- `EDITOR` - Editor to use (default: `vim`)
-
-**Examples**:
 ```bash
-# Edit hierarchy
-rsenv tree-edit .
-
-# Edit with vim
-EDITOR=vim rsenv tree-edit environments/
-
-# Edit with VS Code
-EDITOR=code rsenv tree-edit .
+rsenv env tree-edit [DIR]
 ```
 
-**Requirements**: Terminal with TTY support, `$EDITOR` set
+### env leaves
 
-**See**: [Tree Editing](Tree-Editing)
+List all leaf environment files.
 
----
-
-## Management Commands
-
-### `envrc`
-
-Update `.envrc` file for direnv integration.
-
-**Syntax**:
 ```bash
-rsenv envrc <file> [output]
+rsenv env leaves [DIR]
 ```
 
-**Arguments**:
-- `<file>` - Environment file to build (required)
-- `[output]` - Output file path (default: `./.envrc`)
+### env link
 
-**Behavior**:
-1. Builds environment from file
-2. Writes export statements to output file
+Link parent-child env files.
 
-**Examples**:
 ```bash
-# Generate .envrc
-rsenv envrc production.env
-
-# Generate to custom location
-rsenv envrc production.env .envrc
-
-# Generate to specific path
-rsenv envrc production.env ~/project/.envrc
+rsenv env link <FILES>...
 ```
 
-**See**: [direnv Integration](direnv-Integration)
+| Argument | Description |
+|----------|-------------|
+| `FILES` | Files to link (first is root, each subsequent links to previous) |
 
----
-
-### `files`
-
-List all files in hierarchy (parent chain).
-
-**Syntax**:
+**Examples:**
 ```bash
-rsenv files <file>
+# Link parent to child
+rsenv env link base.env local.env
+
+# Create chain: root <- middle <- leaf
+rsenv env link base.env cloud.env prod.env
 ```
 
-**Arguments**:
-- `<file>` - Environment file (required)
+### env unlink
 
-**Output**: List of files in resolution order (parent → child)
+Remove parent link from env file.
 
-**Examples**:
 ```bash
-# List files
-rsenv files production.env
-
-# Edit all files in hierarchy
-vim $(rsenv files production.env)
-
-# Count files
-rsenv files production.env | wc -l
+rsenv env unlink <FILE>
 ```
 
-**See**: [Building Environments](Building-Environments)
+## guard
 
----
+Guard sensitive files (symlink to vault).
 
-### `link`
+### guard add
 
-Create parent-child relationships programmatically.
+Add a file to guard (move to vault, create symlink).
 
-**Syntax**:
 ```bash
-rsenv link <parent> <child1> [child2 ...]
+rsenv guard add <FILE> [OPTIONS]
 ```
 
-**Arguments**:
-- `<parent>` - Parent file (required)
-- `<child1>` - First child file (required)
-- `[child2 ...]` - Additional child files (optional)
+| Argument | Description |
+|----------|-------------|
+| `FILE` | File to guard |
 
-**Behavior**:
-Adds `# rsenv: <parent>` comment to each child file
+| Option | Description |
+|--------|-------------|
+| `--absolute` | Use absolute paths for symlinks |
 
-**Examples**:
+### guard list
+
+List guarded files.
+
 ```bash
-# Link single child
-rsenv link base.env production.env
-
-# Link multiple children
-rsenv link base.env staging.env production.env
-
-# Link with paths
-rsenv link ../base.env production.env
+rsenv guard list
 ```
 
-**See**: [Managing Links](Managing-Links)
+### guard restore
 
----
+Restore a guarded file from vault.
 
-## Command Aliases
-
-| Command | Alias |
-|---------|-------|
-| `build` | `b` |
-| `select` | `s` |
-| `edit` | `e` |
-| `tree` | `t` |
-| `leaves` | `l` |
-
-**Examples**:
 ```bash
-rsenv b production.env     # Same as rsenv build
-rsenv t .                  # Same as rsenv tree
-rsenv s .                  # Same as rsenv select
+rsenv guard restore <FILE>
+```
+
+| Argument | Description |
+|----------|-------------|
+| `FILE` | File to restore |
+
+## swap
+
+Swap files in/out between project and vault.
+
+### swap init
+
+Initialize: move project files to vault (first-time setup).
+
+```bash
+rsenv swap init <FILES>...
+```
+
+### swap in
+
+Swap files in (replace with vault versions).
+
+```bash
+rsenv swap in <FILES>...
+```
+
+### swap out
+
+Swap files out (restore originals).
+
+```bash
+rsenv swap out <FILES>...
+```
+
+### swap status
+
+Show swap status.
+
+```bash
+rsenv swap status
+```
+
+### swap all-out
+
+Swap out all projects under a directory.
+
+```bash
+rsenv swap all-out [BASE_DIR]
+```
+
+| Argument | Description |
+|----------|-------------|
+| `BASE_DIR` | Base directory to search |
+
+### swap delete
+
+Delete swap files from vault (remove override + backup).
+
+```bash
+rsenv swap delete <FILES>...
+```
+
+| Argument | Description |
+|----------|-------------|
+| `FILES` | Files to delete from swap management |
+
+**Safety**: Refuses if any file is currently swapped in. All-or-nothing validation prevents partial deletions.
+
+## sops
+
+SOPS encryption/decryption.
+
+### sops encrypt
+
+Encrypt files matching config patterns.
+
+```bash
+rsenv sops encrypt [OPTIONS]
+```
+
+| Option | Description |
+|--------|-------------|
+| `-d, --dir <PATH>` | Directory to encrypt |
+| `-g, --global` | Encrypt all vaults (entire vault_base_dir) |
+
+Without options: encrypts project's vault only.
+
+### sops decrypt
+
+Decrypt .enc files.
+
+```bash
+rsenv sops decrypt [OPTIONS]
+```
+
+| Option | Description |
+|--------|-------------|
+| `-d, --dir <PATH>` | Directory to decrypt |
+| `-g, --global` | Decrypt all vaults (entire vault_base_dir) |
+
+Without options: decrypts project's vault only.
+
+### sops clean
+
+Delete plaintext files matching encryption patterns.
+
+```bash
+rsenv sops clean [OPTIONS]
+```
+
+| Option | Description |
+|--------|-------------|
+| `-d, --dir <PATH>` | Directory to clean |
+| `-g, --global` | Clean all vaults (entire vault_base_dir) |
+
+Without options: cleans project's vault only.
+
+### sops status
+
+Show encryption status.
+
+```bash
+rsenv sops status [OPTIONS]
+```
+
+| Option | Description |
+|--------|-------------|
+| `-d, --dir <PATH>` | Directory to check |
+| `-g, --global` | Check all vaults (entire vault_base_dir) |
+
+Without options: shows status for project's vault only.
+
+### sops gitignore-sync
+
+Sync .gitignore with configured encryption patterns.
+
+```bash
+rsenv sops gitignore-sync [OPTIONS]
+```
+
+| Option | Description |
+|--------|-------------|
+| `-y, --yes` | Skip confirmation prompt |
+| `--global` | Only sync global gitignore (skip per-vault) |
+
+### sops gitignore-status
+
+Show gitignore sync status.
+
+```bash
+rsenv sops gitignore-status [OPTIONS]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--global` | Only show global gitignore status |
+
+### sops gitignore-clean
+
+Remove rsenv-managed section from .gitignore.
+
+```bash
+rsenv sops gitignore-clean [OPTIONS]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--global` | Only clean global gitignore |
+
+## config
+
+Configuration management.
+
+### config show
+
+Show effective configuration.
+
+```bash
+rsenv config show
+```
+
+### config init
+
+Create template config file.
+
+```bash
+rsenv config init [OPTIONS]
+```
+
+| Option | Description |
+|--------|-------------|
+| `-g, --global` | Create global config (~/.config/rsenv/rsenv.toml) |
+
+Without `--global`: creates config in project's vault directory.
+
+### config edit
+
+Edit configuration in editor.
+
+```bash
+rsenv config edit [OPTIONS]
+```
+
+| Option | Description |
+|--------|-------------|
+| `-g, --global` | Edit global config (~/.config/rsenv/rsenv.toml) |
+
+Without `--global`: edits vault-local config (requires initialized vault). Creates template if config doesn't exist. After editing, automatically syncs gitignore patterns.
+
+### config path
+
+Show config file paths.
+
+```bash
+rsenv config path
+```
+
+## info
+
+Show project and vault status.
+
+```bash
+rsenv info
+```
+
+## completion
+
+Generate shell completions.
+
+```bash
+rsenv completion <SHELL>
+```
+
+| Argument | Values |
+|----------|--------|
+| `SHELL` | `bash`, `zsh`, `fish`, `powershell`, `elvish` |
+
+**Examples:**
+```bash
+rsenv completion bash > ~/.local/share/bash-completion/completions/rsenv
+rsenv completion zsh > ~/.zfunc/_rsenv
+rsenv completion fish > ~/.config/fish/completions/rsenv.fish
 ```
 
 ## Exit Codes
 
 | Code | Meaning |
 |------|---------|
-| `0` | Success |
-| `1` | General error (file not found, parse error, etc.) |
-| `2` | Command-line parsing error |
+| 0 | Success |
+| 1 | General error |
+| 2 | Invalid arguments |
+| 64 | Usage error |
+| 65 | Data error |
+| 66 | No input |
+| 74 | I/O error |
+| 78 | Configuration error |
 
 ## Environment Variables
 
-| Variable | Purpose | Example |
-|----------|---------|---------|
-| `EDITOR` | Default editor for `edit` and `tree-edit` | `export EDITOR=vim` |
-| `RUST_LOG` | Logging level for development | `export RUST_LOG=debug` |
+| Variable | Description |
+|----------|-------------|
+| `RSENV_VAULT` | Path to current project's vault (set by rsenv) |
+| `RSENV_SWAPPED` | Set to `1` when files are swapped in (managed by rsenv) |
+| `RSENV_VAULT_BASE_DIR` | Override vault base directory |
+| `RSENV_EDITOR` | Override editor |
+| `RSENV_SOPS_GPG_KEY` | Override SOPS GPG key |
 
-## File Patterns
-
-Commands that accept directory arguments will search for:
-- Files matching `*.env`
-- Recursive search through subdirectories
-- Hidden files are excluded
-
-## Output Formats
-
-### Build Output
-
-Export statements ready for shell sourcing:
-
-```bash
-export VAR1=value1
-export VAR2=value2
-```
-
-### Tree Output
-
-Hierarchical tree structure:
-
-```
-base.env
-  └── cloud.env
-       └── production.env
-```
-
-### Branches Output
-
-Linear chains (root → leaf):
-
-```
-base.env → cloud.env → production.env
-```
-
-### Files Output
-
-Simple list (parent → child order):
-
-```
-base.env
-cloud.env
-production.env
-```
-
-### Leaves Output
-
-Simple list of leaf files:
-
-```
-production.env
-dev.env
-```
-
-## Next Steps
-
-- **[Quick Start](Quick-Start)** - Getting started guide
-- **[Building Environments](Building-Environments)** - Using the build command
-- **[Viewing Hierarchies](Viewing-Hierarchies)** - Visualization commands
-- **[Interactive Selection](Interactive-Selection)** - Interactive tools
+See [Configuration](Configuration) for all environment variables.

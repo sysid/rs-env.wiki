@@ -1,209 +1,209 @@
 # Core Concepts
 
-Understanding the hierarchical environment model is key to using rs-env effectively.
+Understanding these core concepts will help you use rsenv effectively and appreciate why it works the way it does.
 
-## The Problem: Environment Variable Duplication
+## The Three Problems
 
-In complex projects, you often have:
-- **Shared configuration**: Database connection, logging, app name
-- **Environment-specific overrides**: Different hosts for dev/staging/prod
-- **Feature-specific settings**: Region, monitoring flags, API keys
+Development projects face three distinct but related challenges with sensitive configuration:
 
-Traditional approaches lead to **massive duplication** when you copy-paste `.env` files.
+### 1. Environment Variable Chaos
 
-## The rs-env Solution: Hierarchical Inheritance
+Different environments (local, test, staging, production) need different values. Traditional `.env` files lead to:
+- Massive duplication across `local.env`, `test.env`, `prod.env`
+- Forgotten updates when shared settings change
+- No visibility into what differs between environments
 
-Instead of duplicating variables, rs-env lets you:
-1. **Define shared variables** in parent files
-2. **Link child files** to parents via `# rsenv:` comments
-3. **Override selectively** - only specify what changes
-4. **Build complete environments** by compiling the hierarchy
+### 2. Secrets in Dangerous Places
 
-## Visualization
+Sensitive files (credentials, certificates, API keys) live in your project directory:
+- One careless `git add .` exposes secrets forever
+- Developers constantly worry about accidental commits
+- No central place to encrypt or manage sensitive files
 
-![Concept Diagram](https://raw.githubusercontent.com/sysid/rs-env/main/doc/concept.png)
+### 3. Development Override Friction
 
-This diagram shows:
-- **Left**: Filesystem layout with linked files
-- **Center**: Logical dependency tree with override relationships
-- **Right**: Resulting compiled variable set
+Development often needs temporary configuration overrides:
+- Swap in a mock service URL during testing
+- Use local database credentials instead of shared ones
+- Risk forgetting to swap back before committing
 
-## How Linking Works
+## The Vault: A Unified Solution
 
-### Parent-Child Relationships
+rsenv introduces the **Vault** - a project-associated secure storage directory that lives *outside* your project but is *bidirectionally linked* to it.
 
-Link a child file to its parent using the `# rsenv:` comment:
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                              The Vault Concept                              │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│  YOUR PROJECT                          ~/.rsenv/vaults/myproject-a1b2c3d4  │
+│  (git-tracked)                         (vault - not in git)                │
+│                                                                             │
+│  .envrc ────────── symlink ──────────► dot.envrc                           │
+│     │                                     │                                │
+│     │                                     ├── # rsenv section              │
+│     │                                     │   export RSENV_VAULT=...       │
+│     │                                     │                                │
+│     │                                     └── (your original .envrc)       │
+│     │                                                                      │
+│     └── RSENV_VAULT points back ───────► [vault root]                      │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Bidirectional Linking
+
+The power of rsenv is the **bidirectional link** between project and vault:
+
+| Direction | Mechanism | Purpose |
+|-----------|-----------|---------|
+| Project → Vault | `.envrc` symlink points to `dot.envrc` | Loads vault configuration automatically |
+| Vault → Project | `RSENV_VAULT` variable in `.envrc` | Scripts and tools can find the vault |
+
+This two-way connection means:
+- Your project automatically loads vault configuration
+- Your tools always know where the vault is
+- No manual path management required
+
+### Minimal Project Pollution
+
+rsenv is designed for **minimal interference** with your project:
+
+| What Changes | What Doesn't |
+|--------------|--------------|
+| `.envrc` becomes a symlink | No new files created |
+| Guarded files become symlinks | Project structure unchanged |
+| | No rsenv config files in project |
+| | No hidden directories added |
+| | gitignore untouched |
+
+**The only visible change**: symlinks replace actual files. Your project structure, your git history, your `.gitignore` - all remain untouched.
+
+## Three Capabilities, One Tool
+
+rsenv unifies three previously separate tools into one coherent system:
+
+### 1. Environment Hierarchy
+
+Build complex environment configurations from simple, inheritable pieces:
 
 ```bash
-# production.env
+# base.env - shared across all environments
+export DATABASE_PORT=5432
+export LOG_FORMAT=json
+
+# local.env - inherits from base
 # rsenv: base.env
-
-export DATABASE_HOST=prod-db.example.com
-```
-
-**Rules**:
-- The comment must start with `# rsenv:`
-- Whitespace around the colon is flexible
-- Path can be relative or absolute
-- Environment variables are expanded (see below)
-
-### Flexible Spacing
-
-All of these are valid:
-
-```bash
-# rsenv: parent.env      # Standard
-# rsenv:parent.env       # No space
-# rsenv:   parent.env    # Multiple spaces
-```
-
-### Multiple Parents (DAG Structure)
-
-A file can inherit from multiple parents:
-
-```bash
-# production.env
-# rsenv: base.env shared.env
-
-export ENVIRONMENT=production
-```
-
-Variables are merged **left-to-right**, with the rightmost parent taking precedence for conflicts.
-
-## Environment Variable Expansion
-
-Paths in `# rsenv:` comments support variable expansion:
-
-```bash
-# Use $VAR syntax
-# rsenv: $HOME/config/base.env
-
-# Or ${VAR} syntax
-# rsenv: ${CONFIG_DIR}/base.env
-```
-
-This works for:
-- **Shell environment variables**: `$HOME`, `$USER`, `$CONFIG_DIR`
-- **Previously defined variables** in parent files
-- Both `$VAR` and `${VAR}` syntax
-
-## Override Rules
-
-When building an environment, variables are resolved using **child-wins logic**:
-
-### Example Hierarchy
-
-```
-base.env:        DATABASE_HOST=localhost, LOG_LEVEL=info
-  └── cloud.env: DATABASE_HOST=cloud-db, REGION=us-east-1
-       └── prod.env: DATABASE_HOST=prod-db, LOG_LEVEL=error
-```
-
-### Resolution Process
-
-1. Start with base.env variables
-2. Apply cloud.env (DATABASE_HOST overridden, REGION added)
-3. Apply prod.env (DATABASE_HOST overridden again, LOG_LEVEL overridden)
-
-**Result**:
-```bash
-export DATABASE_HOST=prod-db    # from prod.env (last wins)
-export LOG_LEVEL=error          # from prod.env (overrides base.env)
-export REGION=us-east-1         # from cloud.env (inherited)
-```
-
-### Key Principle: **Last Defined Wins**
-
-Child variables always override parent variables, regardless of tree depth.
-
-## Standalone Files
-
-Files without `# rsenv:` comments are **standalone** - they form single-node trees:
-
-```bash
-# dev.env (no parent)
 export DATABASE_HOST=localhost
 export LOG_LEVEL=debug
-export ENVIRONMENT=development
+
+# prod.env - also inherits from base
+# rsenv: base.env
+export DATABASE_HOST=prod-db.internal
+export LOG_LEVEL=warn
 ```
 
-Standalone files are useful for:
-- Local development environments
-- Quick testing configurations
-- Independent setups that don't need inheritance
+**Key insight**: The `# rsenv: base.env` comment creates parent-child inheritance. Variables flow down; children override parents.
 
-## Tree Structure
+### 2. File Guarding
 
-Environments form **directed acyclic graphs (DAGs)**:
+Move sensitive files to the vault, leaving symlinks in their place:
 
-### Simple Chain
 ```
-base.env → cloud.env → production.env
-```
-
-### Multiple Branches
-```
-        base.env
-       /         \
-  cloud.env    local.env
-      |
-production.env
+project/                              vault/guarded/
+├── config/                           └── config/
+│   └── secrets.yaml → symlink ─────────► secrets.yaml (actual file)
+└── certs/
+    └── private.key → symlink ─────────► certs/private.key
 ```
 
-### Diamond (Multiple Parents)
+**Guard** a file: move it to vault, create symlink
+**Unguard** a file: move it back, remove symlink
+
+The project structure stays identical. Git sees symlinks, not secrets.
+
+### 3. File Swapping
+
+Temporarily replace project files with vault versions for development:
+
 ```
-    base.env    shared.env
-         \      /
-       production.env
+Normal state:                         After "swap in":
+project/application.yml (original) → project/application.yml (from vault)
+vault/swap/application.yml (dev)     vault/swap/application.yml.original (backup)
 ```
 
-## Leaf Nodes
+**Swap in**: Replace project file with vault's development version
+**Swap out**: Restore original, save changes to vault
 
-**Leaf nodes** are files with no children - they represent complete, usable environments:
+Swap state is tracked per-hostname, preventing conflicts on shared directories.
+
+## The Vault Structure
+
+When you initialize a project, rsenv creates:
+
+```
+~/.rsenv/vaults/{project-name}-{short-id}/
+├── dot.envrc           # The "real" .envrc (symlinked from project)
+├── envs/               # Environment hierarchy files
+│   ├── local.env       # export RUN_ENV="local"
+│   ├── test.env        # export RUN_ENV="test"
+│   ├── int.env         # export RUN_ENV="int"
+│   └── prod.env        # export RUN_ENV="prod"
+├── guarded/            # Sensitive files moved from project
+│   └── (mirrors project structure)
+└── swap/               # Development override files
+    └── (mirrors project structure)
+```
+
+## How It All Fits Together
+
+Here's a typical workflow:
 
 ```bash
-# Find all leaf environments
-rsenv leaves .
+# 1. Initialize vault for your project
+cd ~/myproject
+rsenv init
+
+# 2. Set up environment hierarchy in vault
+#    (edit vault/envs/local.env, create additional .env files)
+
+# 3. Guard sensitive files
+rsenv guard add config/secrets.yaml
+rsenv guard add .credentials/api-key
+
+# 4. Build environment for current context
+rsenv env build $RSENV_VAULT/envs/local.env
+
+# 5. Encrypt vault for backup/sharing
+rsenv sops encrypt
 ```
 
-In the example above:
-- **Leaves**: production.env, local.env
-- **Non-leaves**: base.env, cloud.env (have children)
+## Why This Design?
 
-## File Format
+### Single Point of Truth
 
-Environment files use standard shell syntax:
+Each project has exactly one vault. All sensitive configuration, environment variables, and development overrides live there. No scattered files, no confusion.
 
-```bash
-# Comments are allowed
-export VAR_NAME=value
-export QUOTED="value with spaces"
-export SINGLE='single quotes work too'
+### Defense in Depth
 
-# rsenv comment for parent linking
-# rsenv: parent.env
-```
+Multiple layers protect your secrets:
+1. **Vault location**: Outside project directory, outside git
+2. **Symlinks**: Git commits harmless symlinks, not secrets
+3. **SOPS encryption**: Vault contents can be encrypted at rest
+4. **gitignore automation**: SOPS commands auto-update `.gitignore`
 
-See [File Format](File-Format) for complete syntax details.
+### Reversibility
 
-## Path Resolution
+Every rsenv operation is reversible:
+- `rsenv init` → `rsenv init reset`
+- `rsenv guard add` → `rsenv guard restore`
+- `rsenv swap in` → `rsenv swap out`
 
-Paths in `# rsenv:` comments are resolved:
-
-1. **Relative to the child file's directory**
-2. **Environment variables expanded** first
-3. **Canonical paths computed** (symlinks resolved)
-
-Example:
-```bash
-# In /project/env/production.env
-# rsenv: ../base.env          # Resolves to /project/base.env
-# rsenv: $HOME/config/base.env  # Resolves to /Users/you/config/base.env
-```
+You can always return to your original project state.
 
 ## Next Steps
 
-- **[File Format](File-Format)** - Detailed syntax and linking rules
-- **[Building Environments](Building-Environments)** - Using the `build` command
-- **[Viewing Hierarchies](Viewing-Hierarchies)** - Visualizing your environment trees
-- **[Complex Hierarchies](Complex-Hierarchies)** - Advanced patterns and debugging
+- **[Quick Start](Quick-Start)** - Get productive in 5 minutes
+- **[Environment Variables](Environment-Variables)** - Master hierarchical environments
+- **[Vault Management](Vault-Management)** - Guard and manage sensitive files
+- **[File Swapping](File-Swapping)** - Development overrides

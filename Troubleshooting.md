@@ -1,489 +1,420 @@
 # Troubleshooting
 
-Common issues and solutions when using rs-env.
+Solutions to common rsenv issues.
 
 ## Installation Issues
 
-### Command Not Found
+### "command not found: rsenv"
 
-**Issue**: `rsenv: command not found`
+rsenv isn't in your PATH:
 
-**Solutions**:
+```bash
+# If installed via cargo, add to PATH
+export PATH="$HOME/.cargo/bin:$PATH"
 
-1. **Check cargo bin in PATH**:
-   ```bash
-   echo $PATH | grep -o "$HOME/.cargo/bin"
-   ```
+# Add to shell config for persistence
+echo 'export PATH="$HOME/.cargo/bin:$PATH"' >> ~/.bashrc
+source ~/.bashrc
+```
 
-2. **Add to PATH** if missing:
-   ```bash
-   export PATH="$HOME/.cargo/bin:$PATH"
-   ```
+### Cargo install fails
 
-   Add to your shell rc file (`~/.bashrc`, `~/.zshrc`):
-   ```bash
-   echo 'export PATH="$HOME/.cargo/bin:$PATH"' >> ~/.bashrc
-   ```
+```bash
+# Update Rust
+rustup update
 
-3. **Restart shell**:
-   ```bash
-   exec $SHELL
-   ```
+# Clean and retry
+cargo clean
+cargo install rsenv
+```
 
-4. **Verify installation**:
-   ```bash
-   which rsenv
-   ls -la ~/.cargo/bin/rsenv
-   ```
+## Vault Issues
 
-### Compilation Errors
+### "Vault not initialized"
 
-**Issue**: Build fails during `cargo install rs-env`
+Project doesn't have a vault:
 
-**Solutions**:
+```bash
+# Initialize
+rsenv init
 
-1. **Update Rust**:
-   ```bash
-   rustup update
-   ```
+# Or check if you're in the right directory
+pwd
+ls -la .envrc
+```
 
-2. **Check Rust version**:
-   ```bash
-   rustc --version  # Should be 1.70+
-   ```
+### Broken .envrc symlink
 
-3. **Clean and retry**:
-   ```bash
-   cargo clean
-   cargo install rs-env
-   ```
+```bash
+# Check symlink target
+ls -la .envrc
 
-4. **Install from source** as alternative:
-   ```bash
-   git clone https://github.com/sysid/rs-env
-   cd rs-env/rsenv
-   cargo install --path .
-   ```
+# If vault exists but symlink is broken
+rsenv init  # Will detect existing vault
 
-## File Resolution Issues
+# If vault was deleted
+rsenv init  # Creates new vault
+```
 
-### Parent File Not Found
+### "Cannot find vault" after directory move
 
-**Issue**: `Error: Failed to read parent file: parent.env`
+If you moved your project directory:
 
-**Solutions**:
+```bash
+# Symlinks may be broken if relative
+# Reinitialize with absolute paths
+rsenv init reset
+rsenv init --absolute
+```
 
-1. **Check file exists**:
-   ```bash
-   ls -la parent.env
-   ```
+### Wrong vault connected
 
-2. **Check path in rsenv comment**:
-   ```bash
-   head -n 5 child.env | grep rsenv
-   ```
+```bash
+# Check current vault
+rsenv info
 
-3. **Use absolute path**:
-   ```bash
-   # In child.env
-   # rsenv: /full/path/to/parent.env
-   ```
+# Reset and reinitialize
+rsenv init reset
+rsenv init
+```
 
-4. **Fix relative path**:
-   ```bash
-   # If parent.env is in parent directory
-   # rsenv: ../parent.env
-   ```
+## Environment Issues
 
-5. **Debug with verbose mode**:
-   ```bash
-   rsenv -d build child.env
-   ```
+### "File not found" for parent
 
-### Circular Dependency Detected
+Parent env file doesn't exist or path is wrong:
 
-**Issue**: `Error: Circular dependency detected: a.env → b.env → a.env`
+```bash
+# Check the rsenv directive
+cat problematic.env | grep "# rsenv:"
 
-**Solutions**:
-
-1. **Identify the cycle**:
-   ```bash
-   rsenv tree .
-   ```
-
-2. **Remove circular reference**:
-   ```bash
-   # In a.env, remove: # rsenv: b.env
-   # OR in b.env, remove: # rsenv: a.env
-   ```
+# Verify parent exists
+ls -la $(dirname problematic.env)/
 
-3. **Restructure hierarchy**:
-   ```
-   # Instead of:
-   a.env → b.env → a.env
+# Check path expansion
+echo $RSENV_VAULT
+```
 
-   # Use:
-   base.env → a.env
-   base.env → b.env
-   ```
+### Variables not inheriting
 
-### Environment Variable Not Expanded
+```bash
+# Check hierarchy order
+rsenv env files leaf.env
 
-**Issue**: Path contains literal `$VAR` instead of expansion
+# View tree
+rsenv env tree
 
-**Solutions**:
+# Build and inspect
+rsenv env build leaf.env
+```
 
-1. **Set variable before running**:
-   ```bash
-   export CONFIG_DIR=/etc/myapp
-   rsenv build production.env
-   ```
+### Circular dependency error
 
-2. **Check variable is exported**:
-   ```bash
-   echo $CONFIG_DIR
-   ```
+Your environment files have a cycle:
 
-3. **Use shell default** if variable might not exist:
-   ```bash
-   # In .env file
-   # rsenv: ${CONFIG_DIR:-/etc/default}/base.env
-   ```
+```bash
+# Check for cycles manually
+# a.env: # rsenv: b.env
+# b.env: # rsenv: a.env  <- cycle!
 
-4. **Debug expansion**:
-   ```bash
-   rsenv -d build production.env 2>&1 | grep -i expand
-   ```
+# Remove circular reference
+vim offending.env
+```
 
-## Build Issues
+### Environment not loading
 
-### Variables Not Appearing
+direnv might need to be allowed:
 
-**Issue**: Expected variables missing from build output
+```bash
+# Allow direnv
+direnv allow
 
-**Solutions**:
+# Check if .envrc is executable/readable
+ls -la .envrc
 
-1. **Check parent chain**:
-   ```bash
-   rsenv files production.env
-   ```
+# Force reload
+direnv reload
+```
 
-2. **Verify variable exists in parents**:
-   ```bash
-   grep DATABASE_HOST $(rsenv files production.env)
-   ```
+## Guarding Issues
 
-3. **Check for typos**:
-   ```bash
-   # Look for slight variations
-   grep -i database $(rsenv files production.env)
-   ```
+### "File already guarded"
 
-4. **Verify override behavior**:
-   ```bash
-   # Debug which file provides each variable
-   rsenv -d build production.env 2>&1 | grep DATABASE_HOST
-   ```
+File is already a symlink to vault:
 
-### Variables Have Wrong Values
+```bash
+# Check file status
+ls -la path/to/file
 
-**Issue**: Variables have unexpected values
+# If you need to re-guard, restore first
+rsenv guard restore path/to/file
+rsenv guard add path/to/file
+```
 
-**Explanation**: Child values override parents (last defined wins)
+### "File not within project"
 
-**Solutions**:
+Can only guard files inside the project directory:
 
-1. **Trace variable origin**:
-   ```bash
-   # Find which file sets the variable
-   grep "export VAR_NAME=" $(rsenv files production.env)
-   ```
+```bash
+# Check project root
+rsenv info
 
-2. **Check parent order**:
-   ```bash
-   # Multiple parents: # rsenv: base.env shared.env
-   # shared.env wins over base.env for conflicts
-   cat production.env | head -n 1
-   ```
+# File must be under this directory
+pwd
+ls -la file-to-guard
+```
 
-3. **Verify hierarchy**:
-   ```bash
-   rsenv tree .
-   ```
+### Guarded file missing from vault
 
-### Syntax Errors Ignored
+```bash
+# Check vault location
+ls -la $RSENV_VAULT/guarded/
 
-**Issue**: Malformed lines don't cause errors
+# The path mirrors project structure
+ls -la $RSENV_VAULT/guarded/config/secrets.yaml
+```
 
-**Explanation**: rs-env ignores non-`export` lines by design
+### Can't restore guarded file
 
-**Solutions**:
+```bash
+# Check if file is actually a symlink
+ls -la path/to/file
 
-1. **Check line format**:
-   ```bash
-   # Invalid (ignored)
-   VAR=value
+# Check vault file exists
+ls -la $(readlink path/to/file)
 
-   # Valid (included)
-   export VAR=value
-   ```
+# Manual restore if needed
+cp $RSENV_VAULT/guarded/path/to/file ./path/to/file
+rm path/to/file  # Remove symlink first
+mv vault-file ./path/to/file
+```
 
-2. **Validate syntax**:
-   ```bash
-   # Check for lines without export
-   grep -v "^export" production.env | grep "="
-   ```
+## Swap Issues
 
-3. **Use shell to validate**:
-   ```bash
-   bash -n <(rsenv build production.env)
-   ```
+### "File already swapped on host X"
 
-## Interactive Command Issues
+Another host has the file swapped in:
 
-### Fuzzy Finder Not Working
+```bash
+# Check status
+rsenv swap status
 
-**Issue**: `select` or `edit` command fails
+# Swap out on the other host first, or manually remove the marker file
+rm file.yml.otherhost.rsenv_active
+rsenv swap in file.yml
+```
 
-**Solutions**:
+### Original file lost
 
-1. **Check TTY support**:
-   ```bash
-   tty
-   # Should output a device path like /dev/pts/0
-   ```
+Backup exists with `.rsenv_original` suffix:
 
-2. **Run in terminal** (not in scripts):
-   ```bash
-   # Won't work:
-   echo "" | rsenv select .
+```bash
+# Find backup
+ls -la *.rsenv_original
 
-   # Will work:
-   rsenv select .  # In interactive terminal
-   ```
+# Manual restore
+mv file.yml.rsenv_original file.yml
+rm file.yml.*.rsenv_active  # Clean up marker
+```
 
-3. **Rebuild with skim support**:
-   ```bash
-   cd rs-env/rsenv
-   cargo build --release --features skim
-   cargo install --path .
-   ```
+### Swap file not in vault
 
-### Editor Not Opening
+Initialize it first:
 
-**Issue**: `edit` or `tree-edit` doesn't open editor
+```bash
+rsenv swap init path/to/file
+```
 
-**Solutions**:
+## SOPS Issues
 
-1. **Set EDITOR variable**:
-   ```bash
-   export EDITOR=vim
-   rsenv edit .
-   ```
+### "gpg: decryption failed: No secret key"
 
-2. **Verify editor exists**:
-   ```bash
-   which vim
-   which $EDITOR
-   ```
+Your GPG key isn't available:
 
-3. **Use inline**:
-   ```bash
-   EDITOR=nano rsenv edit .
-   ```
+```bash
+# List your keys
+gpg --list-secret-keys
 
-4. **Check editor is executable**:
-   ```bash
-   ls -la $(which vim)
-   ```
+# Import if needed
+gpg --import /path/to/key.asc
+
+# Check configured key matches
+rsenv config show | grep gpg_key
+```
+
+### "SOPS could not find configuration"
+
+No GPG key configured:
+
+```bash
+# Edit config
+vim ~/.config/rsenv/rsenv.toml
+
+# Add:
+[sops]
+gpg_key = "YOUR_FINGERPRINT"
+```
+
+### "No files match patterns"
+
+Check your encryption patterns:
+
+```bash
+# Show config
+rsenv config show
+
+# Check what would be encrypted
+rsenv sops status
+
+# List files manually
+ls -la $RSENV_VAULT/*.env
+```
+
+### Encrypted file won't decrypt
+
+```bash
+# Check key used to encrypt
+sops --decrypt --verbose file.enc 2>&1 | grep key
+
+# Verify you have that key
+gpg --list-secret-keys | grep FINGERPRINT
+```
 
 ## direnv Issues
 
-### .envrc Not Loading
+### "direnv: error .envrc"
 
-**Issue**: Variables not loaded when entering directory
+Syntax error in .envrc:
 
-**Solutions**:
-
-1. **Allow direnv**:
-   ```bash
-   direnv allow
-   ```
-
-2. **Check direnv is installed**:
-   ```bash
-   which direnv
-   direnv version
-   ```
-
-3. **Verify shell hook**:
-   ```bash
-   # Should be in your shell rc file
-   grep direnv ~/.bashrc  # or ~/.zshrc
-   ```
-
-4. **Reload direnv**:
-   ```bash
-   direnv reload
-   ```
-
-5. **Check .envrc syntax**:
-   ```bash
-   cat .envrc
-   bash -n .envrc
-   ```
-
-### Permission Denied
-
-**Issue**: `direnv: error .envrc is blocked`
-
-**Solution**:
 ```bash
-# Review first
+# Check .envrc content
 cat .envrc
 
-# Allow if safe
+# Remember: it's a symlink
+cat $RSENV_VAULT/dot.envrc
+
+# Fix and reload
+vim $RSENV_VAULT/dot.envrc
 direnv allow
 ```
 
-### Variables Not Updating
-
-**Issue**: Changes to .env files don't appear
-
-**Solutions**:
-
-1. **Regenerate .envrc**:
-   ```bash
-   rsenv envrc production.env
-   direnv allow
-   ```
-
-2. **Force reload**:
-   ```bash
-   direnv reload
-   ```
-
-3. **Use select** (does both):
-   ```bash
-   rsenv select .
-   ```
-
-## Performance Issues
-
-### Slow Build Times
-
-**Issue**: `build` command takes too long
-
-**Solutions**:
-
-1. **Check file count**:
-   ```bash
-   find . -name "*.env" | wc -l
-   ```
-
-2. **Limit search scope**:
-   ```bash
-   # Instead of:
-   rsenv build $(find . -name "production.env")
-
-   # Use specific path:
-   rsenv build environments/production.env
-   ```
-
-3. **Profile with debug**:
-   ```bash
-   time rsenv -d build production.env
-   ```
-
-4. **Check for large files**:
-   ```bash
-   find . -name "*.env" -exec du -h {} \; | sort -hr | head
-   ```
-
-## Debug Techniques
-
-### Enable Debug Logging
+### "direnv: error blocked"
 
 ```bash
-# Basic debug
-rsenv -d build production.env
+# Allow the .envrc
+direnv allow
 
-# More verbose
-rsenv -dd build production.env
-
-# Very verbose
-rsenv -ddd build production.env
+# If still blocked, check direnv config
+cat ~/.config/direnv/direnv.toml
 ```
 
-### Trace Specific Issues
+### Environment not updating
 
-**File resolution**:
 ```bash
-rsenv -d build production.env 2>&1 | grep -i "file"
+# Force reload
+direnv reload
+
+# Or leave and re-enter directory
+cd .. && cd -
 ```
 
-**Variable resolution**:
+## Configuration Issues
+
+### Config file not found
+
 ```bash
-rsenv -d build production.env 2>&1 | grep "VAR_NAME"
+# Check paths
+rsenv config path
+
+# Create if missing
+rsenv config init --global
 ```
 
-**Parent linking**:
+### Environment variable not applied
+
 ```bash
-rsenv -d tree . 2>&1 | grep -i "parent"
+# Verify export
+echo $RSENV_VAULT_BASE_DIR
+
+# Must be exported, not just set
+export RSENV_VAULT_BASE_DIR=~/my-vaults
 ```
 
-### Validate Hierarchy
+### TOML parse error
 
 ```bash
-# Check structure
-rsenv tree .
+# Check syntax
+cat ~/.config/rsenv/rsenv.toml
 
-# Verify all files
-rsenv files production.env
+# Common issues:
+# - Missing quotes around values with special chars
+# - Incorrect array syntax (use ["a", "b"])
+# - Tabs instead of spaces
+```
 
-# Test build
-rsenv build production.env > /dev/null && echo "OK" || echo "FAIL"
+## General Debugging
+
+### Enable verbose output
+
+```bash
+rsenv --verbose <command>
+```
+
+### Check versions
+
+```bash
+rsenv --version
+sops --version
+gpg --version
+direnv --version
+```
+
+### Reset everything
+
+If all else fails:
+
+```bash
+# Backup vault first!
+cp -r $RSENV_VAULT ~/vault-backup
+
+# Reset project
+rsenv init reset
+
+# Delete vault
+rm -rf $RSENV_VAULT
+
+# Start fresh
+rsenv init
 ```
 
 ## Getting Help
 
-### Check Version
+### Check Documentation
+
+- [Core Concepts](Core-Concepts) - Understanding how rsenv works
+- [Configuration](Configuration) - Config options and precedence
+
+### File an Issue
+
+If you've found a bug:
+
+1. Check existing issues: https://github.com/sysid/rsenv/issues
+2. Include:
+   - rsenv version (`rsenv --version`)
+   - OS and version
+   - Steps to reproduce
+   - Expected vs actual behavior
+   - Relevant config (redact secrets!)
+
+### Debug Information
+
+Collect for bug reports:
 
 ```bash
 rsenv --version
-rsenv --info
+rsenv info
+rsenv config show
+rsenv config path
+ls -la .envrc
+echo $RSENV_VAULT
 ```
-
-### Search Documentation
-
-- 📖 [Quick Start](Quick-Start)
-- 📖 [Core Concepts](Core-Concepts)
-- 📖 [Building Environments](Building-Environments)
-- 📖 [Command Reference](Command-Reference)
-
-### Report Issues
-
-1. **Gather information**:
-   ```bash
-   rsenv --version
-   rsenv --info
-   rsenv -ddd build production.env 2>&1 > debug.log
-   ```
-
-2. **Create minimal reproduction**:
-   ```bash
-   # Simplest .env files that show the issue
-   ```
-
-3. **Report at**: https://github.com/sysid/rs-env/issues
-
-### Community Help
-
-- 💬 [GitHub Discussions](https://github.com/sysid/rs-env/discussions)
-- 🐛 [Issue Tracker](https://github.com/sysid/rs-env/issues)
-
-## Next Steps
-
-- **[Command Reference](Command-Reference)** - Full command documentation
-- **[Development](Development)** - Contributing and building from source
-- **[Core Concepts](Core-Concepts)** - Understanding how rs-env works

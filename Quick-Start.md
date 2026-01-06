@@ -1,142 +1,198 @@
-# Quick Start
+# Quick Start Guide
 
-Get productive with rs-env in 5 minutes by creating a simple hierarchical environment setup.
+Get productive in 5 minutes.
 
 ## Prerequisites
 
-Make sure rs-env is installed. See [Installation](Installation) if you haven't installed it yet.
+- [direnv](https://direnv.net/) installed and hooked into your shell
+- A project directory you want to manage
+
+## Installation
 
 ```bash
+# Via Cargo (Rust)
+cargo install rsenv
+
 # Verify installation
 rsenv --version
 ```
 
-## Example Scenario
+For detailed installation instructions, see [Installation](Installation).
 
-We'll create a cloud application configuration with three environments:
-- **base.env** - Shared configuration
-- **cloud.env** - Cloud-specific settings (inherits from base)
-- **production.env** - Production settings (inherits from cloud)
-
-## Step 1: Create Base Configuration
-
-Create a file called `base.env` with shared defaults:
+## Your First Vault
 
 ```bash
-# base.env
-export DATABASE_HOST=localhost
+# Navigate to your project
+cd ~/myproject
+
+# Initialize a vault
+rsenv init
+
+# Check what happened
+rsenv info
+```
+
+**What just happened:**
+- Created vault at `~/.rsenv/vaults/myproject-{id}/`
+- Moved `.envrc` to vault as `dot.envrc` (or created empty one)
+- Created symlink: `.envrc` → vault's `dot.envrc`
+- Set up `RSENV_VAULT` environment variable
+
+## Set Up Environment Hierarchy
+
+```bash
+# Create a base environment (shared settings)
+cat > $RSENV_VAULT/envs/base.env << 'EOF'
 export DATABASE_PORT=5432
-export LOG_LEVEL=info
-export APP_NAME=my-cloud-app
-```
+export LOG_FORMAT=json
+export TIMEOUT=30
+EOF
 
-## Step 2: Create Cloud Configuration
-
-Create `cloud.env` that inherits from `base.env` and overrides some values:
-
-```bash
-# cloud.env
+# Make local.env inherit from base
+cat > $RSENV_VAULT/envs/local.env << 'EOF'
 # rsenv: base.env
+export RUN_ENV="local"
+export DATABASE_HOST=localhost
+export LOG_LEVEL=debug
+EOF
 
-# Cloud-specific configuration
-export DATABASE_HOST=db.cloud.internal
-export LOG_LEVEL=warn
-export CLOUD_PROVIDER=aws
-export REGION=us-east-1
+# Build and see the merged result
+rsenv env build $RSENV_VAULT/envs/local.env
 ```
 
-**Key Point**: The `# rsenv: base.env` comment links this file to its parent.
-
-## Step 3: Create Production Configuration
-
-Create `production.env` that inherits from `cloud.env`:
-
+**Expected output:**
 ```bash
-# production.env
-# rsenv: cloud.env
-
-# Production-specific configuration
-export DATABASE_HOST=prod-db.cloud.internal
-export LOG_LEVEL=error
-export ENVIRONMENT=production
-export API_KEY=prod-secret-key-12345
-export REGION=us-east-1
-export ENABLE_MONITORING=true
+export DATABASE_PORT=5432    # from base.env
+export LOG_FORMAT=json       # from base.env
+export TIMEOUT=30            # from base.env
+export RUN_ENV="local"       # from local.env
+export DATABASE_HOST=localhost
+export LOG_LEVEL=debug
 ```
 
-## Step 4: Build and Use
-
-Now build the complete production environment:
+## Guard a Sensitive File
 
 ```bash
-# Build production environment
-rsenv build production.env
-```
+# Create a sensitive file
+mkdir -p config
+echo 'api_key: "sk-secret-123"' > config/secrets.yaml
 
-**Output**:
-```bash
-export DATABASE_HOST=prod-db.cloud.internal  # from production.env (overrides cloud → base)
-export DATABASE_PORT=5432                     # from base.env (inherited)
-export LOG_LEVEL=error                        # from production.env (overrides cloud → base)
-export APP_NAME=my-cloud-app                  # from base.env (inherited)
-export CLOUD_PROVIDER=aws                     # from cloud.env (inherited)
-export REGION=us-east-1                       # from production.env (overrides cloud)
-export ENVIRONMENT=production                 # from production.env (new)
-export API_KEY=prod-secret-key-12345         # from production.env (new)
-export ENABLE_MONITORING=true                # from production.env (new)
-```
-
-## Step 5: Load Into Your Shell
-
-Source the environment into your current shell:
-
-```bash
-source <(rsenv build production.env)
+# Guard it (move to vault, create symlink)
+rsenv guard add config/secrets.yaml
 
 # Verify
-echo $DATABASE_HOST  # prod-db.cloud.internal
-echo $LOG_LEVEL      # error
+ls -la config/secrets.yaml
+# config/secrets.yaml -> ~/.rsenv/vaults/.../guarded/config/secrets.yaml
 ```
 
-## Understanding What Happened
+**Result:** `config/secrets.yaml` is now a symlink. The actual file lives safely in your vault, outside git.
 
-The hierarchy looks like this:
-
-```
-base.env (4 variables)
-  └── cloud.env (overrides 2, adds 2)
-       └── production.env (overrides 3, adds 3)
-```
-
-Variables are resolved using **child-wins override logic**:
-1. Start with base.env variables
-2. Override with cloud.env variables (DATABASE_HOST, LOG_LEVEL)
-3. Override with production.env variables (DATABASE_HOST, LOG_LEVEL, REGION)
-4. All child variables are added
-
-## Visualizing the Hierarchy
+## Interactive Selection
 
 ```bash
-# View the tree structure
-rsenv tree .
+# Interactively select an environment (uses fuzzy finder)
+rsenv env select
 
-# List all files in the hierarchy
-rsenv files production.env
+# View hierarchy as tree
+rsenv env tree
+```
 
-# See all environment chains
-rsenv branches .
+## Essential Workflows
+
+### Load environment into shell
+
+```bash
+# Build and source in one command
+source <(rsenv env build $RSENV_VAULT/envs/local.env)
+
+# Verify
+echo $DATABASE_HOST  # localhost
+```
+
+### Switch environments
+
+```bash
+# Edit dot.envrc to load different env file
+# Change: dotenv $RSENV_VAULT/envs/local.env
+# To:     dotenv $RSENV_VAULT/envs/prod.env
+
+# Reload with direnv
+direnv allow
+```
+
+### Encrypt vault for backup
+
+```bash
+# First, configure GPG key
+rsenv config init --global
+# Edit ~/.config/rsenv/rsenv.toml, set sops.gpg_key
+
+# Encrypt all matching files
+rsenv sops encrypt
+
+# Check status
+rsenv sops status
+```
+
+## Resetting
+
+If you need to undo initialization:
+
+```bash
+# Restore all guarded files, remove .envrc symlink
+rsenv init reset
+
+# Note: Vault directory is NOT deleted (manual cleanup required)
+```
+
+## Common Commands
+
+```bash
+# Show project and vault status
+rsenv info
+
+# Show effective configuration
+rsenv config show
+
+# List guarded files
+rsenv guard list
+
+# Edit environment files (fuzzy select)
+rsenv env edit
+
+# View environment hierarchy
+rsenv env tree
 ```
 
 ## Next Steps
 
-- **[Building Environments](Building-Environments)** - Learn more about the `build` command
-- **[Viewing Hierarchies](Viewing-Hierarchies)** - Explore visualization commands
-- **[Core Concepts](Core-Concepts)** - Understand the hierarchy model in depth
-- **[Interactive Selection](Interactive-Selection)** - Use fuzzy finder for quick selection
+Now that you've got the basics:
 
-## Complete Example
+- **[Core Concepts](Core-Concepts)** - Understand the vault philosophy
+- **[Environment Variables](Environment-Variables)** - Master hierarchical environments
+- **[Vault Management](Vault-Management)** - Guard more files, manage your vault
+- **[SOPS Encryption](SOPS-Encryption)** - Encrypt vault contents
+- **[Configuration](Configuration)** - Customize rsenv settings
 
-The complete example used in this guide is available in the rs-env repository:
-- Location: `doc/example-walkthrough/`
-- Files: base.env, cloud.env, production.env, dev.env
-- README: Detailed explanation of the structure
+## Troubleshooting
+
+**direnv not loading .envrc:**
+```bash
+direnv allow
+```
+
+**"Vault not initialized" error:**
+```bash
+rsenv init
+```
+
+**Wrong environment loaded:**
+```bash
+# Check what's configured
+rsenv info
+
+# Verify symlink
+ls -la .envrc
+```
+
+For more troubleshooting, see [Troubleshooting](Troubleshooting).
