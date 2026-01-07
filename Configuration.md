@@ -1,15 +1,16 @@
 # Configuration
 
-rsenv uses layered configuration with sensible defaults. Customize behavior through config files or environment variables.
+rsenv uses layered configuration with sensible defaults. Customize behavior through config files or
+environment variables.
 
 ## Configuration Precedence
 
 Configuration is loaded in order (later overrides earlier):
 
 1. **Compiled defaults** - Built into rsenv
-2. **Global config** - `~/.config/rsenv/rsenv.toml`
+2. **Global config (XDG compliant)** - `~/.config/rsenv/rsenv.toml`
 3. **Local config** - `<vault>/.rsenv.toml`
-4. **Environment variables** - `RSENV_*` prefix
+4. **Environment variables** - `RSENV_*` prefix (override)
 
 ## Quick Setup
 
@@ -28,7 +29,7 @@ rsenv config path
 
 ### Location
 
-| Type | Path |
+| Type | Path (XDG) |
 |------|------|
 | Global | `~/.config/rsenv/rsenv.toml` |
 | Local | `<vault>/.rsenv.toml` |
@@ -47,7 +48,7 @@ editor = "nvim"
 # SOPS encryption settings
 [sops]
 # GPG key fingerprint
-gpg_key = "60A4127E82E218297532FAB6D750B66AE08F3B90"
+gpg_key = "12A4127E82E218297532FAB6D750B66AE08F3B90"
 
 # Age public key (alternative to GPG)
 # age_key = "age1..."

@@ -31,7 +31,9 @@ rsenv swap init config/application.yml
 
 This:
 1. Moves `config/application.yml` from project to `vault/swap/config/application.yml`
-2. Leaves the project file in place (it's now the "original")
+2. Project file is **removed** (now only exists in vault)
+
+Use `swap in` to put the vault version back into the project.
 
 ### Swap In
 
@@ -42,9 +44,9 @@ rsenv swap in config/application.yml
 ```
 
 This:
-1. Backs up project file: `application.yml` → `application.yml.rsenv_original`
-2. Copies vault version to project
-3. Creates marker: `application.yml.{hostname}.rsenv_active`
+1. Creates sentinel in vault: `application.yml.{hostname}.rsenv_active` (copy of vault content)
+2. Moves project file to vault backup: `vault/swap/application.yml.rsenv_original`
+3. Moves vault override to project (vault file is removed)
 
 ### Swap Out
 
@@ -55,9 +57,9 @@ rsenv swap out config/application.yml
 ```
 
 This:
-1. Saves current project file back to vault (preserving your changes)
-2. Restores backup: `application.yml.rsenv_original` → `application.yml`
-3. Removes active marker
+1. Moves project file back to vault (preserving your changes)
+2. Restores backup from vault: `vault/swap/application.yml.rsenv_original` → project
+3. Removes sentinel from vault
 
 ### Check Status
 
@@ -93,12 +95,13 @@ Remove files from swap management entirely:
 rsenv swap delete config/application.yml
 ```
 
-This:
-1. Removes the vault override file (`vault/swap/config/application.yml`)
-2. Removes any backup file (`.rsenv_original`)
-3. Cleans up all related markers
+This removes from the vault:
+1. The override file (`vault/swap/config/application.yml`)
+2. Any backup file (`config.yml.rsenv_original`)
 
-**Safety**: Refuses to delete if any targeted file is currently swapped in. Swap out first.
+Project files are **not** touched.
+
+**Safety**: Refuses to delete if the file is currently swapped in. Swap out first.
 
 **All-or-nothing**: If any file fails validation, no files are deleted.
 
@@ -177,8 +180,8 @@ To swap in when another host has the file swapped:
 # Option 1: Swap out on the other host first
 # (on otherhost) rsenv swap out config/application.yml
 
-# Option 2: Manually remove the marker file
-rm config/application.yml.otherhost.rsenv_active
+# Option 2: Manually remove the sentinel from vault
+rm $RSENV_VAULT/swap/config/application.yml.otherhost.rsenv_active
 rsenv swap in config/application.yml
 ```
 
@@ -216,25 +219,40 @@ if [[ "$RSENV_SWAPPED" == "1" ]]; then
 fi
 ```
 
-## .gitignore Handling
+## Dotfile Handling
 
-When swap files contain `.gitignore` files, rsenv automatically neutralizes them to prevent interference with your vault's git behavior.
+Dotfiles (`.gitignore`, `.env`, `.hidden/`, etc.) in swap directories are automatically **neutralized** in the vault to prevent them from having active effects.
 
 ### Why This Matters
 
-If you swap a directory containing a `.gitignore`, that file would affect what git sees in your vault - potentially hiding files you want tracked.
+Dotfiles in your vault could interfere with vault operations:
+- A `.gitignore` would affect what git tracks in the vault
+- A `.envrc` could load unexpected environment variables
+- Hidden directories might be invisible during maintenance
+
+### Naming Convention
+
+rsenv uses a `dot.` prefix to neutralize dotfiles:
+
+| In Project | In Vault |
+|------------|----------|
+| `.gitignore` | `dot.gitignore` |
+| `.envrc` | `dot.envrc` |
+| `.hidden/config` | `dot.hidden/config` |
+| `.a/.b/.c` | `dot.a/dot.b/dot.c` |
 
 ### Automatic Behavior
 
-| Operation | .gitignore in vault becomes |
-|-----------|----------------------------|
-| `swap init` | `.gitignore.rsenv-disabled` |
-| `swap out` | `.gitignore.rsenv-disabled` |
-| `swap in` | `.gitignore` (restored) |
+| Operation | Dotfiles in vault |
+|-----------|-------------------|
+| `swap init` | Neutralized (`dot.xxx`) |
+| `swap out` | Neutralized (`dot.xxx`) |
+| `swap in` | Restored (`.xxx` in project) |
+| `guard add` | Neutralized (`dot.xxx`) |
 
 ### Safety Check
 
-`swap in` refuses if a bare `.gitignore` already exists in the vault location. This prevents accidental overwrites. Rename or delete the conflicting file first.
+`swap in` refuses if a bare dotfile (e.g., `.gitignore` without `dot.gitignore`) exists in the vault. This prevents conflicts. Delete or rename the conflicting file first.
 
 ## Workflow Example
 
@@ -287,14 +305,18 @@ vault/swap/
     └── application.yml    # Your development version
 ```
 
-### Project Markers (when swapped in)
+### When Swapped In
 
 ```
 project/config/
-├── application.yml                      # Currently: vault's version
-├── application.yml.rsenv_original       # Backup of original
-└── application.yml.myhost.rsenv_active  # Marker file
+└── application.yml                      # Vault's version (moved from vault)
+
+vault/swap/config/
+├── application.yml.rsenv_original       # Backup of project's original
+└── application.yml.myhost.rsenv_active  # Sentinel (copy of vault content)
 ```
+
+Note: All swap artifacts (`.rsenv_original`, `.rsenv_active`) live in the **vault**, not the project.
 
 ## Best Practices
 
@@ -360,8 +382,8 @@ vim $RSENV_VAULT/swap/config/application.yml
 # Check status
 rsenv swap status
 
-# Remove the marker file and swap in
-rm file.yml.otherhost.rsenv_active
+# Remove the sentinel from vault and swap in
+rm $RSENV_VAULT/swap/file.yml.otherhost.rsenv_active
 rsenv swap in file.yml
 ```
 

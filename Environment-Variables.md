@@ -146,6 +146,24 @@ This command:
 
 **Note:** Requires an initialized project. Run `rsenv init` first.
 
+### The `tree-edit` Command
+
+Edit entire environment hierarchies in your editor:
+
+```bash
+rsenv env tree-edit <directory>
+```
+
+<a href="https://asciinema.org/a/605950?autoplay=1&speed=1.5" target="_blank"><img src="https://asciinema.org/a/605950.svg" /></a>
+
+#### What It Does
+
+1. **Discovers** all `.env` files in the directory
+2. **Builds** the hierarchy tree
+3. **Opens** all files simultaneously in your editor
+4. **Arranges** files hierarchically (parent-to-child)
+
+
 ## Variable Resolution
 
 ### Override Order
@@ -311,6 +329,8 @@ Build order is breadth-first, then left-to-right for parents. Verify hierarchy:
 rsenv env tree
 rsenv env files leaf.env  # Shows processing order
 ```
+
+
 
 ### Circular dependencies
 
