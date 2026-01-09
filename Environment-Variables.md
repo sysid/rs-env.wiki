@@ -1,6 +1,7 @@
 # Environment Variables
 
-rsenv's environment hierarchy system eliminates duplication by letting child configurations inherit from parents.
+rsenv's environment hierarchy system eliminates duplication by letting child configurations inherit
+from parents.
 
 ## The Hierarchy Concept
 
@@ -112,11 +113,11 @@ rsenv env edit [directory]
 
 #### Demo
 
-> **Note:** This demo shows v1.5 syntax (`rsenv select`). In v2, use `rsenv env select`.
+> **Note:** This demo shows v1.5 syntax (`rsenv select`). In v2, use `rsenv env select` instead.
 
 <a href="https://asciinema.org/a/605951?autoplay=1&speed=1.5" target="_blank"><img src="https://asciinema.org/a/605951.svg" /></a>
 
-### Create Links
+### Create Hierarchy between files
 
 ```bash
 # Link parent to child
@@ -148,7 +149,7 @@ This command:
 
 ### The `tree-edit` Command
 
-Edit entire environment hierarchies in your editor:
+Edit entire environment hierarchies in your vim editor:
 
 ```bash
 rsenv env tree-edit <directory>
@@ -286,20 +287,9 @@ vault/envs/
 
 ### Keep Hierarchies Shallow
 
-Deep hierarchies (5+ levels) become hard to debug. Prefer:
+Deep hierarchies (3+ levels) become hard to debug. Prefer:
 - 2-3 levels for most projects
 - Use multiple parents instead of deep chains
-
-### Document Inheritance
-
-```bash
-# local.env
-# Inherits: base.env → local.env
-# Purpose: Local development with debug logging
-# rsenv: base.env
-
-export LOG_LEVEL=debug
-```
 
 ### Use Explicit Paths
 

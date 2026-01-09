@@ -1,6 +1,7 @@
 # Core Concepts
 
-Understanding these core concepts will help you use rsenv effectively and appreciate why it works the way it does.
+Understanding these core concepts will help you use rsenv effectively and appreciate why it works
+the way it does.
 
 ## The Three Problems
 
@@ -8,10 +9,10 @@ Development projects face three distinct but related challenges with sensitive c
 
 ### 1. Environment Variable Chaos
 
-Different environments (local, test, staging, production) need different values. Traditional `.env` files lead to:
+Different environments (local, test, staging, production) need different values. Traditional `.env`
+files lead to:
 - Massive duplication across `local.env`, `test.env`, `prod.env`
 - Forgotten updates when shared settings change
-- No visibility into what differs between environments
 
 ### 2. Secrets in Dangerous Places
 
@@ -23,13 +24,14 @@ Sensitive files (credentials, certificates, API keys) live in your project direc
 ### 3. Development Override Friction
 
 Development often needs temporary configuration overrides:
-- Swap in a mock service URL during testing
+- Swap in custom Java Class for testing
 - Use local database credentials instead of shared ones
 - Risk forgetting to swap back before committing
 
 ## The Vault: A Unified Solution
 
-rsenv introduces the **Vault** - a project-associated secure storage directory that lives *outside* your project but is *bidirectionally linked* to it.
+rsenv introduces the **Vault** - a project-associated secure storage directory that lives *outside*
+your project but is *bidirectionally linked* to it.
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
@@ -53,7 +55,7 @@ rsenv introduces the **Vault** - a project-associated secure storage directory t
 
 ### Bidirectional Linking
 
-The power of rsenv is the **bidirectional link** between project and vault:
+One of the powers of rsenv is the **bidirectional link** between project and vault:
 
 | Direction | Mechanism | Purpose |
 |-----------|-----------|---------|
@@ -77,7 +79,9 @@ rsenv is designed for **minimal interference** with your project:
 | | No hidden directories added |
 | | gitignore untouched |
 
-**The only visible change**: symlinks replace actual files. Your project structure, your git history, your `.gitignore` - all remain untouched.
+**The only visible change**: `.envrc` symlink to the vault (you can even add it to your global
+gitignore list, since in the vault its name is `dot.envrc`, your bespoke configuration will be part
+of version control of your vault)
 
 ## Three Capabilities, One Tool
 
@@ -85,7 +89,7 @@ rsenv unifies three previously separate tools into one coherent system:
 
 ### 1. Environment Hierarchy
 
-Build complex environment configurations from simple, inheritable pieces:
+Build DRY environment configurations from simple, inheritable pieces:
 
 ```bash
 # base.env - shared across all environments
@@ -103,7 +107,8 @@ export DATABASE_HOST=prod-db.internal
 export LOG_LEVEL=warn
 ```
 
-**Key insight**: The `# rsenv: base.env` comment creates parent-child inheritance. Variables flow down; children override parents.
+**Key insight**: The `# rsenv: base.env` comment creates parent-child inheritance. Variables flow
+down; children override parents.
 
 ### 2. File Guarding
 
@@ -124,7 +129,7 @@ The project structure stays identical. Git sees symlinks, not secrets.
 
 ### 3. File Swapping
 
-Temporarily replace project files with vault versions for development:
+Temporarily replace project files with vault versions:
 
 ```
 Normal state:                         After "swap in":
@@ -132,14 +137,14 @@ project/application.yml (original) → project/application.yml (from vault)
 vault/swap/application.yml (dev)     vault/swap/application.yml.original (backup)
 ```
 
-**Swap in**: Replace project file with vault's development version
+**Swap in**: Replace project file with vault's custom workspace version
 **Swap out**: Restore original, save changes to vault
 
 Swap state is tracked per-hostname, preventing conflicts on shared directories.
 
 ## The Vault Structure
 
-When you initialize a project, rsenv creates:
+When you initialize a project, `rsenv` creates:
 
 ```
 ~/.rsenv/vaults/{project-name}-{short-id}/
@@ -182,15 +187,17 @@ rsenv sops encrypt
 
 ### Single Point of Truth
 
-Each project has exactly one vault. All sensitive configuration, environment variables, and development overrides live there. No scattered files, no confusion.
+Each project has exactly one vault. All sensitive configuration, environment variables, and
+custom development overrides live there. No scattered files, no confusion.
 
 ### Defense in Depth
 
 Multiple layers protect your secrets:
-1. **Vault location**: Outside project directory, outside git
+1. **Vault location**: Outside project directory, outside project git
 2. **Symlinks**: Git commits harmless symlinks, not secrets
 3. **SOPS encryption**: Vault contents can be encrypted at rest
-4. **gitignore automation**: SOPS commands auto-update `.gitignore`
+4. **gitignore automation**: SOPS commands auto-update `.gitignore` in vault (only encrypted
+   versions go into vault's Github repo)
 
 ### Reversibility
 
