@@ -26,7 +26,7 @@ For detailed installation instructions, see [Installation](Installation).
 cd ~/myproject
 
 # Initialize a vault
-rsenv init
+rsenv init vault
 
 # Check what happened
 rsenv info
@@ -183,7 +183,7 @@ direnv allow
 
 **"Vault not initialized" error:**
 ```bash
-rsenv init
+rsenv init vault
 ```
 
 **Wrong environment loaded:**

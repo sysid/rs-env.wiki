@@ -167,7 +167,7 @@ Here's a typical workflow:
 ```bash
 # 1. Initialize vault for your project
 cd ~/myproject
-rsenv init
+rsenv init vault
 
 # 2. Set up environment hierarchy in vault
 #    (edit vault/envs/local.env, create additional .env files)
@@ -202,7 +202,7 @@ Multiple layers protect your secrets:
 ### Reversibility
 
 Every rsenv operation is reversible:
-- `rsenv init` → `rsenv init reset`
+- `rsenv init vault` → `rsenv init reset`
 - `rsenv guard add` → `rsenv guard restore`
 - `rsenv swap in` → `rsenv swap out`
 

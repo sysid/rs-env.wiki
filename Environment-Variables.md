@@ -145,7 +145,7 @@ This command:
 2. Updates **only the vars section** of the rsenv block (see [Vault Management](Vault-Management#the-dotenvrc-file))
 3. Preserves header metadata and any content outside the rsenv section
 
-**Note:** Requires an initialized project. Run `rsenv init` first.
+**Note:** Requires an initialized project. Run `rsenv init vault` first.
 
 ### The `tree-edit` Command
 
@@ -216,7 +216,7 @@ Paths in `# rsenv:` directives support:
 
 ### Automatic Loading
 
-After `rsenv init`, your vault's `dot.envrc` contains:
+After `rsenv init vault`, your vault's `dot.envrc` contains:
 
 ```bash
 #------------------------------- rsenv start --------------------------------

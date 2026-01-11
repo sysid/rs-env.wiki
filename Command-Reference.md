@@ -11,13 +11,15 @@ rsenv [OPTIONS] <COMMAND>
 | Option | Description |
 |--------|-------------|
 | `-v, --verbose` | Enable verbose output |
-| `-C, --project-dir <PATH>` | Project directory (defaults to current) |
+| `-C, --project-dir <PATH>` | Context directory (see note below) |
 | `--version` | Show version |
 | `--help` | Show help |
 
+**Note on `-C`**: For most commands, `-C` specifies the project directory. For vault-wide commands (`swap all-out`, `swap all-status`), it specifies the vault base directory to scan.
+
 ## Vault Requirements
 
-Some commands require an initialized vault (`rsenv init`), while others work standalone with just `.env` files.
+Some commands require an initialized vault (`rsenv init vault`), while others work standalone with just `.env` files.
 
 ### Standalone Commands (No Vault Required)
 
@@ -35,7 +37,7 @@ Some commands require an initialized vault (`rsenv init`), while others work sta
 | `env edit` | Edit environment file |
 | `env edit-leaf` | Edit leaf and parents |
 | `env tree-edit` | Side-by-side editing |
-| `init` | Create new vault |
+| `init vault` | Create new vault |
 | `config show` | Show merged configuration |
 | `config path` | Show config file paths |
 | `config init --global` | Create global config |
@@ -63,14 +65,28 @@ Some commands require an initialized vault (`rsenv init`), while others work sta
 | `init reset` | Reset (restore files, remove symlink) |
 | `init reconnect` | Reconnect to existing vault |
 
-**Note:** `swap status` and `swap all-out` gracefully return empty results if no vault is found.
+**Note:** `swap status`, `swap vault-out`, `swap all-out`, and `swap all-status` gracefully return empty results if no vault is found.
 
 ## init
 
-Initialize a vault for a project.
+Initialize and manage vault for a project.
 
 ```bash
-rsenv init [OPTIONS] [PROJECT]
+rsenv init <COMMAND>
+```
+
+| Command | Description |
+|---------|-------------|
+| `vault` | Create vault for project |
+| `reset` | Undo init: restore files, remove .envrc symlink |
+| `reconnect` | Reconnect project to existing vault |
+
+### init vault
+
+Create a vault for a project.
+
+```bash
+rsenv init vault [OPTIONS] [PROJECT]
 ```
 
 | Argument | Description |
@@ -83,9 +99,9 @@ rsenv init [OPTIONS] [PROJECT]
 
 **Examples:**
 ```bash
-rsenv init
-rsenv init ~/myproject
-rsenv init --absolute
+rsenv init vault
+rsenv init vault ~/myproject
+rsenv init vault --absolute
 ```
 
 ### init reset
@@ -327,20 +343,57 @@ rsenv swap out <FILES>...
 Show swap status.
 
 ```bash
-rsenv swap status
+rsenv swap status [OPTIONS]
 ```
+
+| Option | Description |
+|--------|-------------|
+| `--absolute` | Show absolute paths (relative is default) |
+
+### swap vault-out
+
+Swap out all swapped-in files in the current project's vault.
+
+```bash
+rsenv swap vault-out
+```
+
+Use `-C` to specify a different project directory.
 
 ### swap all-out
 
-Swap out all projects under a directory.
+Swap out all files across all vaults in the vault base directory.
 
 ```bash
-rsenv swap all-out [BASE_DIR]
+rsenv swap all-out
 ```
 
-| Argument | Description |
-|----------|-------------|
-| `BASE_DIR` | Base directory to search |
+By default, uses `settings.vault_base_dir`. Override with `-C`:
+
+```bash
+rsenv swap all-out -C /path/to/alternate/vaults
+```
+
+### swap all-status
+
+Show swap status across all vaults.
+
+```bash
+rsenv swap all-status [OPTIONS]
+```
+
+| Option | Description |
+|--------|-------------|
+| `-s, --silent` | Exit code only: 0=clean, 1=has active swaps |
+
+By default, uses `settings.vault_base_dir`. Override with `-C`:
+
+**Examples:**
+```bash
+rsenv swap all-status              # Check default vault_base_dir
+rsenv swap all-status -C ~/.rsenv/vaults  # Check specific directory
+rsenv swap all-status --silent     # For scripts
+```
 
 ### swap delete
 

@@ -74,18 +74,72 @@ Swap status:
   config/database.yml: OUT (original in project)
 ```
 
-### Swap Out All Projects
+### Swap Out Current Project
 
-Batch restore across multiple projects:
+Swap out all swapped-in files in the current project's vault:
 
 ```bash
-rsenv swap all-out ~/projects
+rsenv swap vault-out
 ```
 
 Useful before:
 - Committing changes
 - Switching git branches
 - Sharing code with others
+
+### Swap Out All Vaults
+
+Swap out all files across all vaults in your vault base directory:
+
+```bash
+rsenv swap all-out
+```
+
+By default, scans `settings.vault_base_dir` (typically `~/.rsenv/vaults`). Override with `-C`:
+
+```bash
+rsenv swap all-out -C /path/to/alternate/vaults
+```
+
+### Check Status Across All Vaults
+
+See which vaults have active swaps:
+
+```bash
+rsenv swap all-status
+```
+
+By default, scans `settings.vault_base_dir`. Override with `-C`:
+
+```bash
+rsenv swap all-status -C /path/to/alternate/vaults
+```
+
+Output:
+```
+Active Swaps:
+
+myproject-a1b2c3d4:
+  config.yml [in (myhost)]
+
+another-proj-d5e6f7g8:
+  settings.json [in (myhost)]
+```
+
+For shell scripts, use `--silent` to get exit code only:
+
+```bash
+if rsenv swap all-status --silent; then
+    echo "All clean"
+else
+    echo "Some files are swapped in"
+fi
+```
+
+Useful for:
+- CI/CD pipelines to detect unwanted swaps
+- Pre-commit hooks
+- Automated cleanup scripts
 
 ### Delete Swap Files
 
@@ -286,8 +340,8 @@ fi
 ### Branch Switching
 
 ```bash
-# Before switching branches
-rsenv swap all-out
+# Before switching branches (swap out current project)
+rsenv swap vault-out
 
 git checkout feature-branch
 
@@ -336,11 +390,11 @@ fi
 ### Use swap all-out Liberally
 
 ```bash
-# Add alias
-alias swapout='rsenv swap all-out ~'
+# Swap out all vaults before any commit
+rsenv swap all-out && git commit
 
-# Before any commit
-swapout && git commit
+# Or just the current project
+rsenv swap vault-out && git commit
 ```
 
 ### Document Swap Files
@@ -410,10 +464,13 @@ rsenv swap init path/to/file.yml
 ### Multiple swapped files
 
 ```bash
-# Swap out all at once
+# Swap out specific files
 rsenv swap out file1.yml file2.yml file3.yml
 
-# Or use all-out
+# Or swap out all files in current project
+rsenv swap vault-out
+
+# Or swap out all vaults
 rsenv swap all-out
 ```
 

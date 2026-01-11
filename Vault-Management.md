@@ -41,7 +41,7 @@ PROJECT                              VAULT
 
 ```bash
 cd /path/to/myproject
-rsenv init
+rsenv init vault
 ```
 
 **What this does:**
@@ -56,10 +56,10 @@ rsenv init
 
 ```bash
 # Use absolute paths for symlinks (default: relative)
-rsenv init --absolute
+rsenv init vault --absolute
 
 # Initialize specific directory
-rsenv init /path/to/project
+rsenv init vault /path/to/project
 ```
 
 ### Check Status
@@ -190,7 +190,7 @@ The rsenv section has **three markers**:
 | `rsenv end` | End of rsenv-managed content |
 
 **Header (start → vars):**
-- Managed by `rsenv init` and `rsenv init reconnect`
+- Managed by `rsenv init vault` and `rsenv init reconnect`
 - Contains metadata comments (`config.*`, `state.*`)
 - Exports `RSENV_VAULT` path
 - **Never modified** by `rsenv env envrc`
@@ -300,7 +300,7 @@ rm -rf ~/.rsenv/vaults/old-project-12345678
 Guard sensitive files immediately when creating a project:
 
 ```bash
-rsenv init
+rsenv init vault
 rsenv guard add .credentials/api-key
 rsenv guard add config/secrets.yaml
 ```
@@ -322,11 +322,11 @@ Relative symlinks (default) work better if you move your home directory or use d
 
 ```bash
 # Default behavior - relative
-rsenv init
+rsenv init vault
 rsenv guard add secrets.yaml
 
 # Explicit relative
-rsenv init  # default is relative
+rsenv init vault  # default is relative
 ```
 
 ### Document Your Vault Structure
@@ -357,7 +357,7 @@ EOF
 
 ```bash
 # Initialize the vault
-rsenv init
+rsenv init vault
 ```
 
 ### Broken symlink
@@ -367,7 +367,7 @@ rsenv init
 ls -la $RSENV_VAULT
 
 # Reinitialize if needed
-rsenv init
+rsenv init vault
 ```
 
 ### Wrong vault path
