@@ -15,7 +15,7 @@ rsenv [OPTIONS] <COMMAND>
 | `--version` | Show version |
 | `--help` | Show help |
 
-**Note on `-C`**: For most commands, `-C` specifies the project directory. For vault-wide commands (`swap all-out`, `swap all-status`), it specifies the vault base directory to scan.
+**Note on `-C`**: `-C` always specifies the project directory. Use `--vault-base` for global operations to override `vault_base_dir`.
 
 ## Vault Requirements
 
@@ -65,7 +65,7 @@ Some commands require an initialized vault (`rsenv init vault`), while others wo
 | `init reset` | Reset (restore files, remove symlink) |
 | `init reconnect` | Reconnect to existing vault |
 
-**Note:** `swap status`, `swap vault-out`, `swap all-out`, and `swap all-status` gracefully return empty results if no vault is found.
+**Note:** `swap status` and `swap out --global` gracefully return empty results if no vault is found.
 
 ## init
 
@@ -314,6 +314,14 @@ rsenv guard restore <FILE>
 
 Swap files in/out between project and vault.
 
+### Scope Levels
+
+| Scope | Command | Description |
+|-------|---------|-------------|
+| Vault | `swap out` | All files in current project's vault (default) |
+| File | `swap out <files>` | Operate on specific files |
+| Global | `swap out --global` | All vaults under vault_base_dir |
+
 ### swap init
 
 Initialize: move project files to vault (first-time setup).
@@ -335,7 +343,31 @@ rsenv swap in <FILES>...
 Swap files out (restore originals).
 
 ```bash
-rsenv swap out <FILES>...
+rsenv swap out [OPTIONS] [FILES]...
+```
+
+| Argument | Description |
+|----------|-------------|
+| `FILES` | Files to swap out (if empty, swaps out all files in current vault) |
+
+| Option | Description |
+|--------|-------------|
+| `-g, --global` | Swap out all vaults under vault_base_dir |
+| `--vault-base <PATH>` | Override vault_base_dir (requires --global) |
+
+**Examples:**
+```bash
+# Vault-level (default, like sops)
+rsenv swap out
+
+# File-level
+rsenv swap out config.yml docker-compose.yml
+
+# Global (all vaults)
+rsenv swap out --global
+
+# Global with custom vault base
+rsenv swap out --global --vault-base ~/my-vaults
 ```
 
 ### swap status
@@ -348,51 +380,21 @@ rsenv swap status [OPTIONS]
 
 | Option | Description |
 |--------|-------------|
-| `--absolute` | Show absolute paths (relative is default) |
-
-### swap vault-out
-
-Swap out all swapped-in files in the current project's vault.
-
-```bash
-rsenv swap vault-out
-```
-
-Use `-C` to specify a different project directory.
-
-### swap all-out
-
-Swap out all files across all vaults in the vault base directory.
-
-```bash
-rsenv swap all-out
-```
-
-By default, uses `settings.vault_base_dir`. Override with `-C`:
-
-```bash
-rsenv swap all-out -C /path/to/alternate/vaults
-```
-
-### swap all-status
-
-Show swap status across all vaults.
-
-```bash
-rsenv swap all-status [OPTIONS]
-```
-
-| Option | Description |
-|--------|-------------|
-| `-s, --silent` | Exit code only: 0=clean, 1=has active swaps |
-
-By default, uses `settings.vault_base_dir`. Override with `-C`:
+| `--absolute` | Show absolute paths (default: relative) |
+| `-g, --global` | Show status across all vaults |
+| `-s, --silent` | Exit code only: 0=clean, 1=has active swaps (requires --global) |
+| `--vault-base <PATH>` | Override vault_base_dir (requires --global) |
 
 **Examples:**
 ```bash
-rsenv swap all-status              # Check default vault_base_dir
-rsenv swap all-status -C ~/.rsenv/vaults  # Check specific directory
-rsenv swap all-status --silent     # For scripts
+# Project status
+rsenv swap status
+
+# Global status
+rsenv swap status --global
+
+# Script-friendly check
+rsenv swap status --global --silent && echo "All clean"
 ```
 
 ### swap delete
@@ -413,35 +415,61 @@ rsenv swap delete <FILES>...
 
 SOPS encryption/decryption.
 
+### Scope Levels
+
+| Scope | Command | Description |
+|-------|---------|-------------|
+| File | `sops encrypt <file>` | Encrypt/decrypt single file |
+| Vault | `sops encrypt` | All matching files in current vault |
+| Global | `sops encrypt --global` | All vaults under vault_base_dir |
+
 ### sops encrypt
 
-Encrypt files matching config patterns.
+Encrypt files matching config patterns (or single file).
 
 ```bash
-rsenv sops encrypt [OPTIONS]
+rsenv sops encrypt [OPTIONS] [FILE]
 ```
+
+| Argument | Description |
+|----------|-------------|
+| `FILE` | Single file to encrypt (optional) |
 
 | Option | Description |
 |--------|-------------|
 | `-d, --dir <PATH>` | Directory to encrypt |
 | `-g, --global` | Encrypt all vaults (entire vault_base_dir) |
+| `--vault-base <PATH>` | Override vault_base_dir (requires --global) |
 
-Without options: encrypts project's vault only.
+**Examples:**
+```bash
+# Single file
+rsenv sops encrypt secrets.env
+
+# Project vault (default)
+rsenv sops encrypt
+
+# All vaults
+rsenv sops encrypt --global
+```
 
 ### sops decrypt
 
-Decrypt .enc files.
+Decrypt .enc files (or single file).
 
 ```bash
-rsenv sops decrypt [OPTIONS]
+rsenv sops decrypt [OPTIONS] [FILE]
 ```
+
+| Argument | Description |
+|----------|-------------|
+| `FILE` | Single file to decrypt (optional) |
 
 | Option | Description |
 |--------|-------------|
 | `-d, --dir <PATH>` | Directory to decrypt |
 | `-g, --global` | Decrypt all vaults (entire vault_base_dir) |
-
-Without options: decrypts project's vault only.
+| `--vault-base <PATH>` | Override vault_base_dir (requires --global) |
 
 ### sops clean
 
@@ -455,6 +483,7 @@ rsenv sops clean [OPTIONS]
 |--------|-------------|
 | `-d, --dir <PATH>` | Directory to clean |
 | `-g, --global` | Clean all vaults (entire vault_base_dir) |
+| `--vault-base <PATH>` | Override vault_base_dir (requires --global) |
 
 Without options: cleans project's vault only.
 
@@ -470,6 +499,7 @@ rsenv sops status [OPTIONS]
 |--------|-------------|
 | `-d, --dir <PATH>` | Directory to check |
 | `-g, --global` | Check all vaults (entire vault_base_dir) |
+| `--vault-base <PATH>` | Override vault_base_dir (requires --global) |
 
 Without options: shows status for project's vault only.
 
@@ -484,7 +514,9 @@ rsenv sops gitignore-sync [OPTIONS]
 | Option | Description |
 |--------|-------------|
 | `-y, --yes` | Skip confirmation prompt |
-| `--global` | Only sync global gitignore (skip per-vault) |
+| `--global` | Sync global gitignore only |
+
+Without options: syncs per-vault gitignore only (requires vault).
 
 ### sops gitignore-status
 
@@ -496,7 +528,9 @@ rsenv sops gitignore-status [OPTIONS]
 
 | Option | Description |
 |--------|-------------|
-| `--global` | Only show global gitignore status |
+| `--global` | Show global gitignore status only |
+
+Without options: shows per-vault gitignore status only (requires vault).
 
 ### sops gitignore-clean
 
@@ -508,7 +542,9 @@ rsenv sops gitignore-clean [OPTIONS]
 
 | Option | Description |
 |--------|-------------|
-| `--global` | Only clean global gitignore |
+| `--global` | Clean global gitignore only |
+
+Without options: cleans per-vault gitignore only (requires vault).
 
 ## config
 

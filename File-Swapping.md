@@ -1,6 +1,9 @@
 # File Swapping
 
-File swapping lets you temporarily replace project files with development-specific versions stored in your vault. Perfect for local overrides that shouldn't be committed.
+File swapping lets you temporarily replace project files with development-specific versions stored
+in your vault. Perfect for local overrides that shouldn't be committed.
+
+**Only change structure (move, delete, rename) when vault is in swapped-out state!**
 
 ## The Swap Concept
 
@@ -74,12 +77,26 @@ Swap status:
   config/database.yml: OUT (original in project)
 ```
 
-### Swap Out Current Project
+### Swap Out Entire Vault
 
-Swap out all swapped-in files in the current project's vault:
+Swap out all files in the current project's vault:
 
 ```bash
-rsenv swap vault-out
+rsenv swap out
+```
+
+### Swap Out All Vaults
+
+Batch restore across all projects:
+
+```bash
+rsenv swap out --global
+```
+
+Or with a custom vault base directory:
+
+```bash
+rsenv swap out --global --vault-base ~/my-vaults
 ```
 
 Useful before:
@@ -87,32 +104,12 @@ Useful before:
 - Switching git branches
 - Sharing code with others
 
-### Swap Out All Vaults
-
-Swap out all files across all vaults in your vault base directory:
-
-```bash
-rsenv swap all-out
-```
-
-By default, scans `settings.vault_base_dir` (typically `~/.rsenv/vaults`). Override with `-C`:
-
-```bash
-rsenv swap all-out -C /path/to/alternate/vaults
-```
-
 ### Check Status Across All Vaults
 
 See which vaults have active swaps:
 
 ```bash
-rsenv swap all-status
-```
-
-By default, scans `settings.vault_base_dir`. Override with `-C`:
-
-```bash
-rsenv swap all-status -C /path/to/alternate/vaults
+rsenv swap status --global
 ```
 
 Output:
@@ -129,7 +126,7 @@ another-proj-d5e6f7g8:
 For shell scripts, use `--silent` to get exit code only:
 
 ```bash
-if rsenv swap all-status --silent; then
+if rsenv swap status --global --silent; then
     echo "All clean"
 else
     echo "Some files are swapped in"
@@ -340,8 +337,8 @@ fi
 ### Branch Switching
 
 ```bash
-# Before switching branches (swap out current project)
-rsenv swap vault-out
+# Before switching branches
+rsenv swap out --global
 
 git checkout feature-branch
 
@@ -358,6 +355,8 @@ vault/swap/
 └── config/
     └── application.yml    # Your development version
 ```
+
+**Only change structure (move, delete, rename) when vault is in swapped-out state!**
 
 ### When Swapped In
 
@@ -387,14 +386,14 @@ if rsenv swap status --quiet 2>/dev/null; then
 fi
 ```
 
-### Use swap all-out Liberally
+### Use swap out --global Liberally
 
 ```bash
-# Swap out all vaults before any commit
-rsenv swap all-out && git commit
+# Add alias
+alias swapout='rsenv swap out --global'
 
-# Or just the current project
-rsenv swap vault-out && git commit
+# Before any commit
+swapout && git commit
 ```
 
 ### Document Swap Files
@@ -464,14 +463,14 @@ rsenv swap init path/to/file.yml
 ### Multiple swapped files
 
 ```bash
+# Swap out entire vault (default)
+rsenv swap out
+
 # Swap out specific files
 rsenv swap out file1.yml file2.yml file3.yml
 
-# Or swap out all files in current project
-rsenv swap vault-out
-
 # Or swap out all vaults
-rsenv swap all-out
+rsenv swap out --global
 ```
 
 ## Guard vs Swap

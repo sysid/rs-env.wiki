@@ -68,6 +68,9 @@ file_extensions_dec = ["enc"]
 ### Encrypt Files
 
 ```bash
+# Encrypt single file
+rsenv sops encrypt secrets.env
+
 # Encrypt files in project's vault (default)
 rsenv sops encrypt
 
@@ -78,11 +81,15 @@ rsenv sops encrypt --global
 rsenv sops encrypt --dir /path/to/dir
 ```
 
+**Arguments:**
+- `FILE`: Single file to encrypt (optional)
+
 **Options:**
 - `--global` / `-g`: Encrypt all vaults (entire `vault_base_dir`)
 - `--dir` / `-d`: Encrypt specific directory
+- `--vault-base`: Override vault_base_dir (requires --global)
 
-Without options, encrypts only the current project's vault.
+Without arguments or options, encrypts all matching files in the current project's vault.
 
 **What happens:**
 1. Finds files matching `file_extensions_enc` and `file_names_enc`
@@ -92,7 +99,10 @@ Without options, encrypts only the current project's vault.
 ### Decrypt Files
 
 ```bash
-# Decrypt .enc files in project's vault
+# Decrypt single file
+rsenv sops decrypt secrets.env.enc
+
+# Decrypt .enc files in project's vault (default)
 rsenv sops decrypt
 
 # Decrypt all vaults
@@ -101,6 +111,9 @@ rsenv sops decrypt --global
 # Decrypt in specific directory
 rsenv sops decrypt --dir /path/to/dir
 ```
+
+**Arguments:**
+- `FILE`: Single file to decrypt (optional)
 
 **What happens:**
 1. Finds files matching `file_extensions_dec` (default: `.enc`)
@@ -212,19 +225,30 @@ dot_pgpass  # sops-managed 2024-01-15 10:30:45
 Manage the rsenv-managed section explicitly:
 
 ```bash
-# Show what would change
+# Show status for current vault's gitignore
 rsenv sops gitignore-status
 
-# Sync patterns from config to .gitignore
+# Show status for global gitignore only
+rsenv sops gitignore-status --global
+
+# Sync patterns to current vault's .gitignore
 rsenv sops gitignore-sync
 
-# Remove rsenv-managed section entirely
+# Sync patterns to global gitignore only
+rsenv sops gitignore-sync --global
+
+# Remove rsenv section from vault's .gitignore
 rsenv sops gitignore-clean
+
+# Remove rsenv section from global gitignore only
+rsenv sops gitignore-clean --global
 ```
 
 **Options:**
-- `--global`: Only affect global gitignore (skip per-vault gitignores)
+- `--global`: Operate on global gitignore only (not per-vault)
 - `-y, --yes`: Skip confirmation prompt (gitignore-sync only)
+
+**Note:** Without `--global`, these commands only affect the current vault's gitignore. To sync both vault and global, run the command twice (with and without `--global`).
 
 ## File Format Handling
 

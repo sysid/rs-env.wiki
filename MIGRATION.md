@@ -1,3 +1,63 @@
+# Migration Guide
+
+## v2.4.x to v2.5.0: CLI Consistency Changes
+
+v2.5.0 standardizes the CLI interface for swap and sops commands. Both now use consistent scope behavior:
+- No args = vault level (default)
+- With files = file level
+- `--global` = all vaults
+
+### Breaking Changes
+
+| Old Command | New Command |
+|-------------|-------------|
+| `rsenv swap vault-out` | `rsenv swap out` |
+| `rsenv swap all-out` | `rsenv swap out --global` |
+| `rsenv swap all-status` | `rsenv swap status --global` |
+| `rsenv swap all-out -C /path` | `rsenv swap out --global --vault-base /path` |
+| `rsenv swap all-status -C /path` | `rsenv swap status --global --vault-base /path` |
+
+### Default Behavior Change
+
+`swap out` without arguments now defaults to vault level (like `sops encrypt`):
+
+| Old | New |
+|-----|-----|
+| `swap out` → error | `swap out` → vault level |
+| `swap out --vault` → vault level | `swap out` → vault level |
+
+### gitignore Scope Change
+
+The gitignore commands now operate on a single scope by default:
+
+| Old Behavior | New Behavior |
+|--------------|--------------|
+| `gitignore-sync` (no flag) synced both vault and global | `gitignore-sync` syncs vault only |
+| `gitignore-sync --global` synced global only | `gitignore-sync --global` syncs global only |
+
+To sync both scopes, run the command twice:
+```bash
+rsenv sops gitignore-sync           # vault
+rsenv sops gitignore-sync --global  # global
+```
+
+### New Features
+
+- **File-level sops operations**: `rsenv sops encrypt <file>` and `rsenv sops decrypt <file>`
+- **Consistent scope behavior**: No args = vault, with args = file, `--global` = all vaults
+
+### Quick Migration
+
+```bash
+# Update aliases/scripts
+sed -i 's/swap vault-out/swap out/g' ~/.bashrc
+sed -i 's/swap out --vault/swap out/g' ~/.bashrc
+sed -i 's/swap all-out/swap out --global/g' ~/.bashrc
+sed -i 's/swap all-status/swap status --global/g' ~/.bashrc
+```
+
+---
+
 # Migration Guide: rs-env (v1) to rsenv (v2)
 
 Migrating from rs-env v1 to rsenv v2 takes about 5 minutes. Your environment files work unchanged.
