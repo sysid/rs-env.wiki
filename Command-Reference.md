@@ -499,9 +499,16 @@ rsenv sops status [OPTIONS]
 |--------|-------------|
 | `-d, --dir <PATH>` | Directory to check |
 | `-g, --global` | Check all vaults (entire vault_base_dir) |
-| `--vault-base <PATH>` | Override vault_base_dir (requires --global) |
+| `--check` | Exit with code 1 if files need encryption (for scripting/hooks) |
+| `--vault_base <PATH>` | Override vault_base_dir (requires --global) |
 
 Without options: shows status for project's vault only.
+
+**Status categories:**
+- `pending_encrypt`: Plaintext without encrypted version
+- `stale`: Encrypted exists but hash differs (modified since encryption)
+- `current`: Encrypted with matching hash (up-to-date)
+- `orphaned`: Encrypted without plaintext
 
 ### sops gitignore-sync
 
@@ -545,6 +552,51 @@ rsenv sops gitignore-clean [OPTIONS]
 | `--global` | Clean global gitignore only |
 
 Without options: cleans per-vault gitignore only (requires vault).
+
+## hook
+
+Git pre-commit hook management to prevent committing with unencrypted files.
+
+### hook install
+
+Install pre-commit hook in a git repository.
+
+```bash
+rsenv hook install [OPTIONS]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--dir <PATH>` | Target git repo (default: parent of vault_base_dir) |
+| `-f, --force` | Force overwrite if hook exists |
+
+**Default location:** Parent of `vault_base_dir` (typically `~/.rsenv` if vault_base_dir is `~/.rsenv/vaults`).
+
+### hook remove
+
+Remove rsenv pre-commit hook.
+
+```bash
+rsenv hook remove [OPTIONS]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--dir <PATH>` | Target git repo (default: parent of vault_base_dir) |
+
+**Safety:** Only removes hooks installed by rsenv (checks for rsenv signature).
+
+### hook status
+
+Show hook installation status.
+
+```bash
+rsenv hook status [OPTIONS]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--dir <PATH>` | Target git repo (default: parent of vault_base_dir) |
 
 ## config
 

@@ -20,6 +20,28 @@ SOPS (Secrets OPerationS) encrypts file contents while preserving structure. rse
 | `rsenv hook remove` | Remove pre-commit hook |
 | `rsenv hook status` | Show hook installation status |
 
+## Hash-Based Staleness Detection
+
+rsenv uses content-addressed encryption to detect when plaintext files change after encryption:
+
+**Filename format:** `{name}.{hash}.enc` where hash is SHA-256 of plaintext content.
+
+**Example:**
+```
+config.env                    # Plaintext file
+config.env.a1b2c3d4e5f6.enc   # Encrypted (hash embedded in name)
+```
+
+**Status categories:**
+| Status | Meaning |
+|--------|---------|
+| `current` | Encrypted file exists with matching hash (up-to-date) |
+| `stale` | Encrypted file exists but hash differs (needs re-encryption) |
+| `pending_encrypt` | Plaintext exists, no encrypted version |
+| `orphaned` | Encrypted file exists, no plaintext |
+
+This enables the pre-commit hook to detect modified files that weren't re-encrypted.
+
 ## Setup
 
 ### 1. Install SOPS
@@ -217,27 +239,8 @@ Orphaned (1):
   envs/old-config.env.deadbeef.enc
 ```
 
-### Migration from Old Format
-
-If you have existing `.enc` files from before v3.1.0 (old format: `file.env.enc`), migrate them:
-
-```bash
-# Migrate files in project's vault
-rsenv sops migrate
-
-# Migrate all vaults
-rsenv sops migrate --global
-
-# Skip confirmation prompt
-rsenv sops migrate --yes
-```
-
-**What happens:**
-1. Finds old-format `.enc` files (no hash in filename)
-2. Decrypts each to compute plaintext hash
-3. Renames: `file.env.enc` → `file.env.{hash8}.enc`
-
-**Note:** Migration requires the decryption key to be available.
+**Exit codes for scripting:**
+- `rsenv sops status --check`: Returns exit code 1 if any files need encryption (pending or stale), 0 otherwise
 
 ## Workflow
 
@@ -544,6 +547,50 @@ SOPS stores key info in the encrypted file. Verify you have the right key:
 ```bash
 # Check what key was used
 sops --decrypt --verbose file.enc 2>&1 | grep -i key
+```
+
+## Pre-commit Hook
+
+rsenv provides a git pre-commit hook to prevent committing when files need encryption.
+
+### Install Hook
+
+```bash
+# Install at default location (parent of vault_base_dir, typically ~/.rsenv)
+rsenv hook install
+
+# Install at specific git repository
+rsenv hook install --dir /path/to/repo
+
+# Force overwrite existing hook
+rsenv hook install --force
+```
+
+### How It Works
+
+The hook runs `rsenv sops status --global --check` before each commit:
+- **Exit 0**: All files encrypted and current → commit allowed
+- **Exit 1**: Files need encryption (pending or stale) → commit blocked
+
+### Hook Commands
+
+| Command | Purpose |
+|---------|---------|
+| `rsenv hook install` | Install pre-commit hook |
+| `rsenv hook remove` | Remove pre-commit hook |
+| `rsenv hook status` | Show hook installation status |
+
+**Options:**
+- `--dir <PATH>`: Target git repository (default: parent of vault_base_dir)
+- `--force` / `-f`: Overwrite existing hook (install only)
+
+### Remove Hook
+
+```bash
+rsenv hook remove
+
+# Remove from specific location
+rsenv hook remove --dir /path/to/repo
 ```
 
 ## Related
