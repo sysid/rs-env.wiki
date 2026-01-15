@@ -12,9 +12,13 @@ SOPS (Secrets OPerationS) encrypts file contents while preserving structure. rse
 | `rsenv sops decrypt` | Decrypt `.enc` files |
 | `rsenv sops clean` | Delete plaintext files (after encryption) |
 | `rsenv sops status` | Show encryption state |
+| `rsenv sops migrate` | Migrate old `.enc` files to hash-based format |
 | `rsenv sops gitignore-sync` | Sync .gitignore with encryption patterns |
 | `rsenv sops gitignore-status` | Show gitignore sync status |
 | `rsenv sops gitignore-clean` | Remove rsenv-managed gitignore section |
+| `rsenv hook install` | Install pre-commit hook in vault's git repo |
+| `rsenv hook remove` | Remove pre-commit hook |
+| `rsenv hook status` | Show hook installation status |
 
 ## Setup
 
@@ -63,6 +67,33 @@ file_names_enc = ["dot_pypirc", "dot_pgpass", "kube_config"]
 file_extensions_dec = ["enc"]
 ```
 
+## Content-Addressed Encryption
+
+rsenv uses **content-addressed filenames** for encrypted files. The hash of the plaintext content is embedded in the filename:
+
+```
+{filename}.{hash8}.enc
+
+Examples:
+  secrets.env           → secrets.env.a1b2c3d4.enc
+  config.envrc          → config.envrc.e5f6g7h8.enc
+  guarded/dot.env       → guarded/dot.env.b9c0d1e2.enc
+```
+
+### Why Content-Addressed?
+
+This design prevents accidental data loss:
+
+1. **Staleness detection**: If you edit a plaintext file, rsenv detects the hash mismatch and marks it as "stale"
+2. **Safe cleanup**: `rsenv sops clean` only deletes plaintext when the hash matches - never deletes unsaved changes
+3. **Pre-commit enforcement**: The `--check` flag enables git hooks to block commits with stale/unencrypted files
+
+### Hash Specification
+
+- **Algorithm**: SHA-256 of plaintext content
+- **Length**: First 8 hex characters (32 bits)
+- **Collision resistance**: 4 billion combinations - sufficient for any vault
+
 ## Commands
 
 ### Encrypt Files
@@ -93,8 +124,10 @@ Without arguments or options, encrypts all matching files in the current project
 
 **What happens:**
 1. Finds files matching `file_extensions_enc` and `file_names_enc`
-2. Encrypts each: `file.env` → `file.env.enc`
-3. Original files remain (use `clean` to remove)
+2. Computes SHA-256 hash of each plaintext file
+3. Encrypts each: `file.env` → `file.env.{hash8}.enc`
+4. Removes any old `file.env.*.enc` with different hashes
+5. Original plaintext files remain (use `clean` to remove)
 
 ### Decrypt Files
 
@@ -117,8 +150,10 @@ rsenv sops decrypt --dir /path/to/dir
 
 **What happens:**
 1. Finds files matching `file_extensions_dec` (default: `.enc`)
-2. Decrypts each: `file.env.enc` → `file.env`
-3. Encrypted files remain
+2. Parses hash from filename: `file.env.{hash8}.enc`
+3. Decrypts each: `file.env.{hash8}.enc` → `file.env`
+4. Verifies decrypted content matches the hash (integrity check)
+5. Encrypted files remain
 
 ### Clean Plaintext
 
@@ -131,9 +166,13 @@ rsenv sops clean --global
 ```
 
 **What happens:**
-1. Finds files matching encryption patterns (that have `.enc` counterparts)
-2. Deletes the plaintext versions
-3. Only encrypted files remain
+1. Finds files matching encryption patterns
+2. Computes hash of each plaintext file
+3. **Only deletes if** a matching `{name}.{hash}.enc` exists (hash must match!)
+4. **Refuses to delete** stale files (protects unsaved changes)
+5. Only encrypted files remain after successful clean
+
+**Safety guarantee:** If you've edited a file since last encryption, `clean` will NOT delete it. You must run `encrypt` first to update the encrypted version.
 
 ### Check Status
 
@@ -143,24 +182,62 @@ rsenv sops status
 
 # Status for all vaults
 rsenv sops status --global
+
+# Check mode (for scripts/hooks) - exits 0 if clean, 1 if needs attention
+rsenv sops status --check
 ```
+
+**Options:**
+- `--check`: Exit with code 1 if any files need encryption (for CI/hooks)
+
+**File Categories:**
+
+| Category | Meaning | Action Needed |
+|----------|---------|---------------|
+| **Pending encrypt** | New file, no `.enc` exists | Run `encrypt` |
+| **Stale** | Plaintext changed since encryption | Run `encrypt` |
+| **Current** | Hash matches, up-to-date | None (can `clean`) |
+| **Orphaned** | `.enc` exists but no plaintext | Can delete |
 
 Output:
 ```
 SOPS Status for /home/user/.rsenv/vaults/myproject-abc123:
 
-Pending encryption (2):
-  envs/local.env
-  envs/prod.env
+Pending encryption (1):
+  envs/new-secrets.env
 
-Already encrypted (2):
-  envs/local.env.enc
-  envs/prod.env.enc
+Stale (1):
+  envs/local.env (current: e5f6g7h8, encrypted: a1b2c3d4)
 
-Pending clean (2):
-  envs/local.env
-  envs/prod.env
+Current (2):
+  envs/prod.env.b9c0d1e2.enc
+  envs/staging.env.f3a4b5c6.enc
+
+Orphaned (1):
+  envs/old-config.env.deadbeef.enc
 ```
+
+### Migration from Old Format
+
+If you have existing `.enc` files from before v3.1.0 (old format: `file.env.enc`), migrate them:
+
+```bash
+# Migrate files in project's vault
+rsenv sops migrate
+
+# Migrate all vaults
+rsenv sops migrate --global
+
+# Skip confirmation prompt
+rsenv sops migrate --yes
+```
+
+**What happens:**
+1. Finds old-format `.enc` files (no hash in filename)
+2. Decrypts each to compute plaintext hash
+3. Renames: `file.env.enc` → `file.env.{hash8}.enc`
+
+**Note:** Migration requires the decryption key to be available.
 
 ## Workflow
 
@@ -170,17 +247,22 @@ Pending clean (2):
 # 1. Work on plaintext files
 vim $RSENV_VAULT/envs/local.env
 
-# 2. Encrypt when done
+# 2. Check status (optional - see what changed)
+rsenv sops status
+
+# 3. Encrypt when done
 rsenv sops encrypt
 
-# 3. Remove plaintext (optional, for sharing)
-rsenv sops clean
+# 4. Remove plaintext (optional, for sharing)
+rsenv sops clean  # Safe: won't delete if hash mismatch
 
-# 4. Commit only encrypted files
+# 5. Commit encrypted files
 cd $RSENV_VAULT
 git add *.enc
-git commit -m "Update encrypted configs"
+git commit -m "Update encrypted configs"  # Hook blocks if stale
 ```
+
+**With pre-commit hook installed:** Steps 2-3 can be enforced automatically - the hook blocks commit if you forget to encrypt.
 
 ### Standard Decryption Workflow
 
@@ -345,6 +427,57 @@ age_key = "age1..."
 
 Age is simpler than GPG but less widely supported.
 
+## Git Hooks
+
+rsenv can install a pre-commit hook in your vault's git repository to prevent committing with unencrypted or stale files.
+
+### Install Pre-commit Hook
+
+```bash
+# Install hook in vault's .git/hooks/pre-commit
+rsenv hook install
+
+# Overwrite existing hook
+rsenv hook install --force
+```
+
+### Remove Hook
+
+```bash
+rsenv hook remove
+```
+
+### Check Hook Status
+
+```bash
+rsenv hook status
+```
+
+### What the Hook Does
+
+The pre-commit hook runs `rsenv sops status --check` before each commit:
+
+- **Blocks commit** if any files need encryption (pending or stale)
+- **Allows commit** only when all files are current
+- Shows clear error message with instructions
+
+Example blocked commit:
+```
+$ git commit -m "Update configs"
+ERROR: Unencrypted or stale files in vault.
+Run 'rsenv sops encrypt' to update encryption.
+```
+
+### Bypassing the Hook
+
+In emergencies, you can bypass with `--no-verify`:
+
+```bash
+git commit --no-verify -m "Emergency fix"
+```
+
+**Warning:** This defeats the safety mechanism. Use sparingly.
+
 ## Security Model
 
 ### Defense in Depth
@@ -353,6 +486,8 @@ Age is simpler than GPG but less widely supported.
 2. **Symlinks**: Git only sees symlinks, not actual secrets
 3. **Encryption**: Vault contents encrypted at rest
 4. **gitignore**: Auto-excludes plaintext files
+5. **Content-addressed filenames**: Hash in filename detects stale encryption
+6. **Pre-commit hook**: Blocks commits with unencrypted changes
 
 ### Typical Security Flow
 
