@@ -39,8 +39,8 @@ rsenv config path
 ```toml
 # ~/.config/rsenv/rsenv.toml
 
-# Base directory for vaults
-vault_base_dir = "~/.rsenv/vaults"
+# Base directory for rsenv (vaults stored in base_dir/vaults)
+base_dir = "~/.rsenv"
 
 # Preferred editor
 editor = "nvim"
@@ -82,7 +82,7 @@ file_names_dec = []
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `vault_base_dir` | `~/.rsenv/vaults` | Where vaults are stored |
+| `base_dir` | `~/.rsenv` | Base directory (vaults stored in `base_dir/vaults`) |
 | `editor` | `$EDITOR` or `vim` | Editor for `rsenv env edit` |
 
 ### SOPS Settings
@@ -102,12 +102,12 @@ Override any setting via environment variables with `RSENV_` prefix:
 
 | Config Key | Environment Variable |
 |------------|---------------------|
-| `vault_base_dir` | `RSENV_VAULT_BASE_DIR` |
+| `base_dir` | `RSENV_BASE_DIR` |
 | `editor` | `RSENV_EDITOR` |
-| `sops.gpg_key` | `RSENV_SOPS_GPG_KEY` |
-| `sops.age_key` | `RSENV_SOPS_AGE_KEY` |
-| `sops.file_extensions_enc` | `RSENV_SOPS_FILE_EXTENSIONS_ENC` |
-| `sops.file_names_enc` | `RSENV_SOPS_FILE_NAMES_ENC` |
+| `sops.gpg_key` | `RSENV_SOPS__GPG_KEY` |
+| `sops.age_key` | `RSENV_SOPS__AGE_KEY` |
+| `sops.file_extensions_enc` | `RSENV_SOPS__FILE_EXTENSIONS_ENC` |
+| `sops.file_names_enc` | `RSENV_SOPS__FILE_NAMES_ENC` |
 
 ### Array Values
 
@@ -121,14 +121,14 @@ export RSENV_SOPS_FILE_NAMES_ENC="dot_pypirc,dot_pgpass"
 ### Examples
 
 ```bash
-# Use custom vault location
-export RSENV_VAULT_BASE_DIR=~/my-vaults
+# Use custom base directory
+export RSENV_BASE_DIR=~/my-rsenv
 
 # Use different GPG key
-export RSENV_SOPS_GPG_KEY="ABC123..."
+export RSENV_SOPS__GPG_KEY="ABC123..."
 
 # Add to shell config for persistence
-echo 'export RSENV_VAULT_BASE_DIR=~/my-vaults' >> ~/.bashrc
+echo 'export RSENV_BASE_DIR=~/my-rsenv' >> ~/.bashrc
 ```
 
 ## Vault-Specific Config
@@ -156,7 +156,7 @@ rsenv config show
 Output:
 ```
 Configuration:
-  vault_base_dir: /home/user/.rsenv/vaults
+  base_dir: /home/user/.rsenv
   editor: nvim
 
   [sops]
@@ -208,7 +208,7 @@ If the config file doesn't exist, creates a template first. After editing vault-
 If no configuration exists, rsenv uses these defaults:
 
 ```toml
-vault_base_dir = "~/.rsenv/vaults"
+base_dir = "~/.rsenv"  # Vaults stored in base_dir/vaults
 editor = "$EDITOR"  # Falls back to "vim"
 
 [sops]
@@ -227,9 +227,9 @@ Paths support:
 - `$VAR` and `${VAR}` - Environment variables
 
 ```toml
-vault_base_dir = "~/my-vaults"
-vault_base_dir = "$HOME/my-vaults"
-vault_base_dir = "${XDG_DATA_HOME}/rsenv/vaults"
+base_dir = "~/my-rsenv"
+base_dir = "$HOME/my-rsenv"
+base_dir = "${XDG_DATA_HOME}/rsenv"
 ```
 
 ## XDG Compliance
@@ -239,7 +239,8 @@ rsenv follows XDG Base Directory spec:
 | Purpose | Default Location |
 |---------|------------------|
 | Config | `~/.config/rsenv/rsenv.toml` |
-| Data (vaults) | `~/.rsenv/vaults` |
+| Base dir | `~/.rsenv` |
+| Vaults | `~/.rsenv/vaults` (computed as `base_dir/vaults`) |
 
 Set `XDG_CONFIG_HOME` to change config location:
 
@@ -280,10 +281,10 @@ rsenv config show
 
 ```bash
 # Verify export
-echo $RSENV_VAULT_BASE_DIR
+echo $RSENV_BASE_DIR
 
 # Check if it's in the effective config
-rsenv config show | grep vault_base_dir
+rsenv config show | grep base_dir
 ```
 
 ### Local config not found

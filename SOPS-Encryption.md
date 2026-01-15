@@ -12,7 +12,6 @@ SOPS (Secrets OPerationS) encrypts file contents while preserving structure. rse
 | `rsenv sops decrypt` | Decrypt `.enc` files |
 | `rsenv sops clean` | Delete plaintext files (after encryption) |
 | `rsenv sops status` | Show encryption state |
-| `rsenv sops migrate` | Migrate old `.enc` files to hash-based format |
 | `rsenv sops gitignore-sync` | Sync .gitignore with encryption patterns |
 | `rsenv sops gitignore-status` | Show gitignore sync status |
 | `rsenv sops gitignore-clean` | Remove rsenv-managed gitignore section |
@@ -138,9 +137,9 @@ rsenv sops encrypt --dir /path/to/dir
 - `FILE`: Single file to encrypt (optional)
 
 **Options:**
-- `--global` / `-g`: Encrypt all vaults (entire `vault_base_dir`)
+- `--global` / `-g`: Encrypt all vaults
 - `--dir` / `-d`: Encrypt specific directory
-- `--vault-base`: Override vault_base_dir (requires --global)
+- `--vault-base`: Override vaults directory (requires --global)
 
 Without arguments or options, encrypts all matching files in the current project's vault.
 
@@ -556,7 +555,7 @@ rsenv provides a git pre-commit hook to prevent committing when files need encry
 ### Install Hook
 
 ```bash
-# Install at default location (parent of vault_base_dir, typically ~/.rsenv)
+# Install at default location (base_dir, typically ~/.rsenv)
 rsenv hook install
 
 # Install at specific git repository
@@ -581,7 +580,7 @@ The hook runs `rsenv sops status --global --check` before each commit:
 | `rsenv hook status` | Show hook installation status |
 
 **Options:**
-- `--dir <PATH>`: Target git repository (default: parent of vault_base_dir)
+- `--dir <PATH>`: Target git repository (default: base_dir)
 - `--force` / `-f`: Overwrite existing hook (install only)
 
 ### Remove Hook

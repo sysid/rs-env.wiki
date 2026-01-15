@@ -15,7 +15,7 @@ rsenv [OPTIONS] <COMMAND>
 | `--version` | Show version |
 | `--help` | Show help |
 
-**Note on `-C`**: `-C` always specifies the project directory. Use `--vault-base` for global operations to override `vault_base_dir`.
+**Note on `-C`**: `-C` always specifies the project directory. Use `--vault-base` for global operations to override the vaults directory.
 
 ## Vault Requirements
 
@@ -320,7 +320,7 @@ Swap files in/out between project and vault.
 |-------|---------|-------------|
 | Vault | `swap out` | All files in current project's vault (default) |
 | File | `swap out <files>` | Operate on specific files |
-| Global | `swap out --global` | All vaults under vault_base_dir |
+| Global | `swap out --global` | All vaults under base_dir/vaults |
 
 ### swap init
 
@@ -352,8 +352,8 @@ rsenv swap out [OPTIONS] [FILES]...
 
 | Option | Description |
 |--------|-------------|
-| `-g, --global` | Swap out all vaults under vault_base_dir |
-| `--vault-base <PATH>` | Override vault_base_dir (requires --global) |
+| `-g, --global` | Swap out all vaults |
+| `--vault-base <PATH>` | Override vaults directory (requires --global) |
 
 **Examples:**
 ```bash
@@ -367,7 +367,7 @@ rsenv swap out config.yml docker-compose.yml
 rsenv swap out --global
 
 # Global with custom vault base
-rsenv swap out --global --vault-base ~/my-vaults
+rsenv swap out --global --vault-base ~/my-rsenv/vaults
 ```
 
 ### swap status
@@ -383,7 +383,7 @@ rsenv swap status [OPTIONS]
 | `--absolute` | Show absolute paths (default: relative) |
 | `-g, --global` | Show status across all vaults |
 | `-s, --silent` | Exit code only: 0=clean, 1=has active swaps (requires --global) |
-| `--vault-base <PATH>` | Override vault_base_dir (requires --global) |
+| `--vault-base <PATH>` | Override vaults directory (requires --global) |
 
 **Examples:**
 ```bash
@@ -421,7 +421,7 @@ SOPS encryption/decryption.
 |-------|---------|-------------|
 | File | `sops encrypt <file>` | Encrypt/decrypt single file |
 | Vault | `sops encrypt` | All matching files in current vault |
-| Global | `sops encrypt --global` | All vaults under vault_base_dir |
+| Global | `sops encrypt --global` | All vaults under base_dir/vaults |
 
 ### sops encrypt
 
@@ -438,8 +438,8 @@ rsenv sops encrypt [OPTIONS] [FILE]
 | Option | Description |
 |--------|-------------|
 | `-d, --dir <PATH>` | Directory to encrypt |
-| `-g, --global` | Encrypt all vaults (entire vault_base_dir) |
-| `--vault-base <PATH>` | Override vault_base_dir (requires --global) |
+| `-g, --global` | Encrypt all vaults |
+| `--vault-base <PATH>` | Override vaults directory (requires --global) |
 
 **Examples:**
 ```bash
@@ -468,8 +468,8 @@ rsenv sops decrypt [OPTIONS] [FILE]
 | Option | Description |
 |--------|-------------|
 | `-d, --dir <PATH>` | Directory to decrypt |
-| `-g, --global` | Decrypt all vaults (entire vault_base_dir) |
-| `--vault-base <PATH>` | Override vault_base_dir (requires --global) |
+| `-g, --global` | Decrypt all vaults |
+| `--vault-base <PATH>` | Override vaults directory (requires --global) |
 
 ### sops clean
 
@@ -482,8 +482,8 @@ rsenv sops clean [OPTIONS]
 | Option | Description |
 |--------|-------------|
 | `-d, --dir <PATH>` | Directory to clean |
-| `-g, --global` | Clean all vaults (entire vault_base_dir) |
-| `--vault-base <PATH>` | Override vault_base_dir (requires --global) |
+| `-g, --global` | Clean all vaults |
+| `--vault-base <PATH>` | Override vaults directory (requires --global) |
 
 Without options: cleans project's vault only.
 
@@ -498,9 +498,9 @@ rsenv sops status [OPTIONS]
 | Option | Description |
 |--------|-------------|
 | `-d, --dir <PATH>` | Directory to check |
-| `-g, --global` | Check all vaults (entire vault_base_dir) |
+| `-g, --global` | Check all vaults |
 | `--check` | Exit with code 1 if files need encryption (for scripting/hooks) |
-| `--vault_base <PATH>` | Override vault_base_dir (requires --global) |
+| `--vault-base <PATH>` | Override vaults directory (requires --global) |
 
 Without options: shows status for project's vault only.
 
@@ -567,10 +567,10 @@ rsenv hook install [OPTIONS]
 
 | Option | Description |
 |--------|-------------|
-| `--dir <PATH>` | Target git repo (default: parent of vault_base_dir) |
+| `--dir <PATH>` | Target git repo (default: base_dir) |
 | `-f, --force` | Force overwrite if hook exists |
 
-**Default location:** Parent of `vault_base_dir` (typically `~/.rsenv` if vault_base_dir is `~/.rsenv/vaults`).
+**Default location:** `base_dir` (typically `~/.rsenv`).
 
 ### hook remove
 
@@ -582,7 +582,7 @@ rsenv hook remove [OPTIONS]
 
 | Option | Description |
 |--------|-------------|
-| `--dir <PATH>` | Target git repo (default: parent of vault_base_dir) |
+| `--dir <PATH>` | Target git repo (default: base_dir) |
 
 **Safety:** Only removes hooks installed by rsenv (checks for rsenv signature).
 
@@ -596,7 +596,7 @@ rsenv hook status [OPTIONS]
 
 | Option | Description |
 |--------|-------------|
-| `--dir <PATH>` | Target git repo (default: parent of vault_base_dir) |
+| `--dir <PATH>` | Target git repo (default: base_dir) |
 
 ## config
 
@@ -692,8 +692,8 @@ rsenv completion fish > ~/.config/fish/completions/rsenv.fish
 |----------|-------------|
 | `RSENV_VAULT` | Path to current project's vault (set by rsenv) |
 | `RSENV_SWAPPED` | Set to `1` when files are swapped in (managed by rsenv) |
-| `RSENV_VAULT_BASE_DIR` | Override vault base directory |
+| `RSENV_BASE_DIR` | Override base directory |
 | `RSENV_EDITOR` | Override editor |
-| `RSENV_SOPS_GPG_KEY` | Override SOPS GPG key |
+| `RSENV_SOPS__GPG_KEY` | Override SOPS GPG key |
 
 See [Configuration](Configuration) for all environment variables.

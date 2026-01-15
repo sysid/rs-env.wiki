@@ -245,13 +245,13 @@ Set in configuration:
 
 ```toml
 # ~/.config/rsenv/rsenv.toml
-vault_base_dir = "~/my-vaults"
+base_dir = "~/my-rsenv"  # Vaults stored in base_dir/vaults
 ```
 
 Or via environment variable:
 
 ```bash
-export RSENV_VAULT_BASE_DIR=~/my-vaults
+export RSENV_BASE_DIR=~/my-rsenv
 ```
 
 ### Finding Your Vault

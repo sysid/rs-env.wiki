@@ -118,7 +118,7 @@ rsenv config init --global
 ```
 
 This creates `~/.config/rsenv/rsenv.toml`. Edit to set:
-- `vault_base_dir` - where vaults are stored
+- `base_dir` - rsenv base directory (vaults stored in `base_dir/vaults`)
 - `sops.gpg_key` - GPG key for encryption
 - `editor` - preferred editor
 
