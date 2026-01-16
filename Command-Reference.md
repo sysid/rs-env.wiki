@@ -654,6 +654,24 @@ Show project and vault status.
 rsenv info
 ```
 
+### Options
+
+| Option | Description |
+|--------|-------------|
+| `--check` | Silent mode: exit code only (0=valid vault, 1=no/invalid vault) |
+
+### Scripting
+
+Use `--check` for shell scripts and CI:
+
+```bash
+if rsenv info --check 2>/dev/null; then
+    echo "Valid vault found"
+else
+    echo "No vault or invalid vault"
+fi
+```
+
 ## completion
 
 Generate shell completions.

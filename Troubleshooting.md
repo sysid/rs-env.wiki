@@ -225,6 +225,24 @@ Initialize it first:
 rsenv swap init path/to/file
 ```
 
+### Duplicate entries in swap status
+
+If `rsenv swap status` shows duplicate entries (e.g., `file` and `file ` with trailing space),
+this is caused by paths containing invisible whitespace characters (often non-breaking spaces
+from copy-paste).
+
+**Fixed in v5.1.0**: rsenv now automatically sanitizes paths by stripping trailing whitespace.
+
+To clean up existing duplicates:
+
+```bash
+# List vault swap directory to identify duplicates
+ls -la $RSENV_VAULT/swap/ | cat -A  # Shows special chars as M-BM-
+
+# Delete the spurious directories (with NBSP shown as \xc2\xa0)
+rm -rf $RSENV_VAULT/swap/$'dirname\xc2\xa0'
+```
+
 ## SOPS Issues
 
 ### "gpg: decryption failed: No secret key"
