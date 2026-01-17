@@ -12,6 +12,18 @@ Configuration is loaded in order (later overrides earlier):
 3. **Local config** - `<vault>/.rsenv.toml`
 4. **Environment variables** - `RSENV_*` prefix (override)
 
+### Merge Behavior
+
+| Layer Transition | Arrays | Scalars |
+|-----------------|--------|---------|
+| Defaults → Global | **REPLACE** (global defines baseline) | Replace if specified |
+| Global → Local/Vault | **UNION** with negation support | Replace if specified |
+| Any → Env vars | **REPLACE** (explicit override) | Replace |
+
+**Rationale**: Compiled defaults are just examples. Global config defines the real baseline for your user/organization. Vault config adds project-specific patterns on top.
+
+See [Array Merge Semantics](#array-merge-semantics) for details.
+
 ## Quick Setup
 
 ```bash
@@ -143,7 +155,7 @@ Create `.rsenv.toml` in your vault directory to override global settings:
 gpg_key = "VAULT_SPECIFIC_KEY"
 ```
 
-Vault config merges with global config - only specified values are overridden.
+Vault config merges with global config using union semantics for arrays. See [Array Merge Semantics](#array-merge-semantics) below.
 
 ## Commands
 
@@ -261,6 +273,75 @@ Vaults can contain a local `rsenv.toml`:
 ```
 
 This is loaded when operating within that vault.
+
+## Array Merge Semantics
+
+Arrays use different merge behavior depending on the layer:
+
+| Transition | Behavior | Example |
+|-----------|----------|---------|
+| Defaults → Global | **REPLACE** | Global `["yaml"]` replaces defaults `["env", "envrc"]` |
+| Global → Vault | **UNION** | Vault `["json"]` + Global `["yaml"]` = `["json", "yaml"]` |
+
+**Why?** Compiled defaults are just examples. Your global config defines the real baseline. Vault config adds project-specific patterns on top.
+
+### How Vault → Global Union Works
+
+```
+Global config:  file_extensions_enc = ["env", "envrc"]
+Vault config:   file_extensions_enc = ["yaml"]
+Result:         file_extensions_enc = ["env", "envrc", "yaml"]  ← UNION
+```
+
+### Negation Support
+
+Use the `!` prefix to **remove** items inherited from global/default config:
+
+```toml
+# Global config (~/.config/rsenv/rsenv.toml)
+[sops]
+file_extensions_enc = ["env", "envrc"]
+file_names_enc = ["dot_pypirc", "dot_pgpass"]
+
+# Vault config (<vault>/.rsenv.toml)
+[sops]
+# ADDS yaml, REMOVES env from inherited patterns
+file_extensions_enc = ["yaml", "!env"]
+file_names_enc = ["secrets.txt"]
+
+# Effective result:
+# file_extensions_enc = ["envrc", "yaml"]
+# file_names_enc = ["dot_pypirc", "dot_pgpass", "secrets.txt"]
+```
+
+### Complete Replacement
+
+To completely replace inherited arrays, negate all inherited values:
+
+```toml
+# Vault config - completely replace with only these values
+[sops]
+file_extensions_enc = ["!env", "!envrc", "yaml", "json"]
+# Result: ["json", "yaml"]
+```
+
+### Environment Variables Replace
+
+Environment variables **always replace** (no merge) because they represent explicit user overrides:
+
+```bash
+# This REPLACES the entire array, not merges
+export RSENV_SOPS__FILE_EXTENSIONS_ENC="yaml,json"
+```
+
+### Why This Design?
+
+The layered merge semantics serve different purposes:
+
+1. **Global REPLACES defaults**: Defaults are just examples. You define your real baseline in global config.
+2. **Vault UNIONS with global**: Project-specific additions layer on top without losing your baseline.
+3. **Fail-safe**: For vault→global, union means encrypting too much (minor inconvenience) rather than too little (security risk).
+4. **Negation for removal**: Use `!pattern` in vault config to explicitly remove inherited items when needed.
 
 ## Troubleshooting
 

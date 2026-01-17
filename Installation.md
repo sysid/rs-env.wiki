@@ -9,7 +9,16 @@
 
 ## Install rsenv
 
-### Via Cargo (Recommended)
+### macOS (Homebrew)
+
+```bash
+brew tap sysid/rsenv
+brew install rsenv
+```
+
+This automatically installs shell completions.
+
+### Via Cargo
 
 ```bash
 cargo install rsenv
