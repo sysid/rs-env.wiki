@@ -382,7 +382,7 @@ rsenv swap status [OPTIONS]
 |--------|-------------|
 | `--absolute` | Show absolute paths (default: relative) |
 | `-g, --global` | Show status across all vaults |
-| `-s, --silent` | Exit code only: 0=clean, 1=has active swaps (requires --global) |
+| `-s, --silent` | Exit code only (0=clean, 1=dirty, 2=unmanaged). With `--global`: 0=clean, 1=dirty |
 | `--vault-base <PATH>` | Override vaults directory (requires --global) |
 
 **Examples:**
@@ -393,7 +393,10 @@ rsenv swap status
 # Global status
 rsenv swap status --global
 
-# Script-friendly check
+# Script-friendly project check (0=clean, 1=dirty, 2=unmanaged)
+rsenv swap status --silent; echo $?
+
+# Script-friendly global check
 rsenv swap status --global --silent && echo "All clean"
 ```
 

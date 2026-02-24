@@ -126,6 +126,15 @@ another-proj-d5e6f7g8:
 For shell scripts, use `--silent` to get exit code only:
 
 ```bash
+# Project-level: 0=clean, 1=dirty, 2=unmanaged
+rsenv swap status --silent
+case $? in
+    0) echo "Clean — nothing swapped in" ;;
+    1) echo "Dirty — files swapped in" ;;
+    2) echo "Not an rsenv-managed project" ;;
+esac
+
+# Global: 0=clean, 1=dirty (across all vaults)
 if rsenv swap status --global --silent; then
     echo "All clean"
 else
@@ -136,6 +145,7 @@ fi
 Useful for:
 - CI/CD pipelines to detect unwanted swaps
 - Pre-commit hooks
+- Shell prompts (project state indicator)
 - Automated cleanup scripts
 
 ### Delete Swap Files
