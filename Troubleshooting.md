@@ -191,6 +191,15 @@ mv vault-file ./path/to/file
 
 ## Swap Issues
 
+### New File created while parent directory swapped out
+- if a file accidentally has been created at a location which is currently swapped out, just `init`
+  the file/directory. It will be added to the vault at the swapped-out parent directory.
+
+```bash
+rsenv swap init <file-path|dir-path>
+```
+
+
 ### "File already swapped on host X"
 
 Another host has the file swapped in:
@@ -202,19 +211,6 @@ rsenv swap status
 # Swap out on the other host first, or manually remove the marker file
 rm file.yml.otherhost.rsenv_active
 rsenv swap in file.yml
-```
-
-### Original file lost
-
-Backup exists with `.rsenv_original` suffix:
-
-```bash
-# Find backup
-ls -la *.rsenv_original
-
-# Manual restore
-mv file.yml.rsenv_original file.yml
-rm file.yml.*.rsenv_active  # Clean up marker
 ```
 
 ### Swap file not in vault
