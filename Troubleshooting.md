@@ -121,6 +121,35 @@ Your environment files have a cycle:
 vim offending.env
 ```
 
+### Value with `$` gets mangled after sourcing
+
+A value loses the `$...` part (e.g. a password `0$s7-e|...` becomes `0-e|...`):
+
+```bash
+env | grep PGPASSWORD
+# PGPASSWORD=0-e|ZKi~DMz3eYqH   <- $s7 was expanded to nothing
+```
+
+**Cause:** the value was stored in **double** quotes, so the shell expands `$s7`
+when it sources `.envrc`. Fix it by storing the value in **single** quotes in the
+source env file:
+
+```bash
+# Wrong - $s7 expands on source
+export PGPASSWORD="0$s7-e|ZKi~DMz3eYqH"
+
+# Right - single quotes keep it literal
+export PGPASSWORD='0$s7-e|ZKi~DMz3eYqH'
+```
+
+Then regenerate `.envrc` (`rsenv env envrc <leaf>` or `rsenv env select`) and
+`direnv reload`. rsenv preserves the quote style, so a single-quoted source value
+is emitted literally. See [Environment Variables → Quoting](Environment-Variables#quoting-literal-vs-expansion).
+
+> Quote-style preservation was added after v5.2.4. Earlier versions re-emitted
+> every value in double quotes, expanding `$` even when the source used single
+> quotes — upgrade if you see this.
+
 ### Environment not loading
 
 direnv might need to be allowed:

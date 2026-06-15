@@ -47,12 +47,39 @@ export DATABASE_HOST=localhost
 
 # With quotes
 export MESSAGE="Hello World"
-export PATH_VAR='$HOME/bin'
 
 # Comments are preserved
 # This is a comment
 export DEBUG=true  # inline comments work too
 ```
+
+### Quoting: literal vs. expansion
+
+rsenv **preserves the quote style** of each value, matching shell semantics. The
+distinction controls what happens when the generated `.envrc` is later sourced by
+`direnv`/bash:
+
+| Source value            | Emitted as          | When sourced        |
+|-------------------------|---------------------|---------------------|
+| `export PW='p@$$w0rd'`  | `export PW='p@$$w0rd'` (single) | literal — **no** expansion |
+| `export DIR="$HOME/bin"`| `export DIR="$HOME/bin"` (double) | `$HOME` is expanded |
+| `export PORT=8080`      | `export PORT=8080` (bare)       | literal |
+
+```bash
+# Single quotes → literal. Use this for secrets containing $, backticks,
+# or other shell metacharacters so they survive sourcing verbatim.
+export PGPASSWORD='0$s7-e|ZKi~DMz3eYqH'
+
+# Double quotes → the shell expands $VARs / command substitution on source.
+export PATH_VAR="$HOME/bin"
+```
+
+> **Why it matters:** a password like `'0$s7...'` stored in **double** quotes
+> would have `$s7` expanded to nothing when direnv sources the file, silently
+> corrupting the value (`0-e|...`). Single-quote any value that must stay literal.
+
+When a child overrides a parent's variable, the **child's quote style wins** along
+with its value.
 
 ## Commands
 
