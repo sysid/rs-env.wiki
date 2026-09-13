@@ -411,7 +411,11 @@ rsenv swap diff [OPTIONS] [FILES]...
 
 | Argument | Description |
 |----------|-------------|
-| `FILES` | Entries to diff (if empty, diffs all swapped-in entries in the current vault) |
+| `FILES` | Paths to diff (if empty, diffs all swapped-in entries in the current vault) |
+
+Path arguments follow **git pathspec semantics**: an argument selects everything at or below
+it. It may name a swapped entry (`thoughts`), a path *inside* one (`thoughts/concepts.md`),
+a subdirectory (`thoughts/research`), or an ancestor of several (`.`).
 
 | Option | Description |
 |--------|-------------|
@@ -438,8 +442,17 @@ rsenv swap diff
 # Full unified diff for one entry
 rsenv swap diff --patch thoughts
 
+# A single file inside a swapped directory
+rsenv swap diff thoughts/concepts.md
+
+# A subdirectory of a swapped directory
+rsenv swap diff --patch thoughts/research
+
 # Script-friendly check (0=clean, 1=changes, 2=unmanaged)
 rsenv swap diff --silent; echo $?
+
+# Scoped to one path: exit 0 when that path is clean, even if others changed
+rsenv swap diff --silent thoughts/concepts.md; echo $?
 ```
 
 **Notes:**

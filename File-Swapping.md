@@ -190,6 +190,16 @@ $ rsenv swap diff --patch docs/SEARCH.md
 
 Markers: `A` added, `D` deleted, `M` modified, `T` type changed (file/dir/symlink).
 
+Path arguments follow git pathspec semantics — a swapped entry, a path inside one, or an
+ancestor of several all work, and each selects everything at or below it:
+
+```bash
+rsenv swap diff thoughts                 # the whole swapped entry
+rsenv swap diff thoughts/concepts.md     # one file inside it
+rsenv swap diff thoughts/research        # one subdirectory of it
+rsenv swap diff .                         # every swapped entry in the project
+```
+
 ### What the baseline is
 
 The comparison base is the **sentinel** — the copy of the vault override taken at swap-in.
