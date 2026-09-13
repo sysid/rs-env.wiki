@@ -47,7 +47,7 @@ rsenv swap in config/application.yml
 ```
 
 This:
-1. Creates sentinel in vault: `application.yml.{hostname}.rsenv_active` (copy of vault content)
+1. Creates sentinel in vault: `application.yml@@{hostname}@@rsenv_active` (copy of vault content)
 2. Moves project file to vault backup: `vault/swap/application.yml.rsenv_original`
 3. Moves vault override to project (vault file is removed)
 
@@ -166,6 +166,63 @@ Project files are **not** touched.
 
 **All-or-nothing**: If any file fails validation, no files are deleted.
 
+## Inspecting Changes
+
+While a file is swapped in, its content lives in the **project** and the vault holds only the
+sentinel. Neither `git diff` shows anything: the project repo ignores (or never tracked) the
+swapped path, and the vault has no live copy. `rsenv swap diff` closes that gap without
+leaving the project directory.
+
+```bash
+$ rsenv swap diff
+thoughts:
+  M docs/SEARCH.md
+  A research/2026-09-13-ranking.md
+  D todo.md
+
+$ rsenv swap diff --patch docs/SEARCH.md
+--- baseline:docs/SEARCH.md
++++ docs/SEARCH.md
+@@ -12,6 +12,7 @@
+ ranking applied after filter
++geo-distance sort disabled for tariffs
+```
+
+Markers: `A` added, `D` deleted, `M` modified, `T` type changed (file/dir/symlink).
+
+### What the baseline is
+
+The comparison base is the **sentinel** — the copy of the vault override taken at swap-in.
+So `swap diff` answers:
+
+> *What have I changed since I swapped in?*
+
+which is exactly the content `swap out` will write back into the vault.
+
+It does **not** answer *"how does my override differ from the committed original"*. That
+question is already answered by `git diff` for a tracked file, because while swapped in the
+project file **is** the override. The stashed original lives in `*.rsenv_original`.
+
+**The baseline resets on every swap out/in cycle**, since `swap out` writes the project
+content back into the vault and the next `swap in` takes a fresh sentinel.
+
+### Behaviour worth knowing
+
+| Case | Behaviour |
+|------|-----------|
+| Dot-files | Reported under the **project** name (`.gitignore`), not the neutralized vault name (`dot.gitignore`) |
+| Symlinks | Compared by **target**; never followed (vault symlinks are often dangling where they sit) |
+| Binary files | Reported as changed, never rendered as a patch |
+| Swapped **out** files | Skipped — there is no sentinel to compare against |
+| Swapped in by another host | Skipped — that sentinel is another machine's baseline |
+
+### Scripting
+
+```bash
+# 0=clean, 1=changes, 2=unmanaged
+rsenv swap diff --silent; echo $?
+```
+
 ## Use Cases
 
 ### Local Development Overrides
@@ -225,7 +282,7 @@ Swap state is tracked per hostname, preventing conflicts when the same vault is 
 
 When you swap in, rsenv creates:
 ```
-application.yml.myhost.rsenv_active
+application.yml@@myhost@@rsenv_active
 ```
 
 If someone else swaps in from a different host:
@@ -242,7 +299,7 @@ To swap in when another host has the file swapped:
 # (on otherhost) rsenv swap out config/application.yml
 
 # Option 2: Manually remove the sentinel from vault
-rm $RSENV_VAULT/swap/config/application.yml.otherhost.rsenv_active
+rm $RSENV_VAULT/swap/config/application.yml@@otherhost@@rsenv_active
 rsenv swap in config/application.yml
 ```
 
@@ -376,10 +433,10 @@ project/config/
 
 vault/swap/config/
 ├── application.yml.rsenv_original       # Backup of project's original
-└── application.yml.myhost.rsenv_active  # Sentinel (copy of vault content)
+└── application.yml@@myhost@@rsenv_active  # Sentinel (copy of vault content)
 ```
 
-Note: All swap artifacts (`.rsenv_original`, `.rsenv_active`) live in the **vault**, not the project.
+Note: All swap artifacts (`.rsenv_original`, `@@rsenv_active`) live in the **vault**, not the project.
 
 ## Best Practices
 
@@ -446,7 +503,7 @@ vim $RSENV_VAULT/swap/config/application.yml
 rsenv swap status
 
 # Remove the sentinel from vault and swap in
-rm $RSENV_VAULT/swap/file.yml.otherhost.rsenv_active
+rm $RSENV_VAULT/swap/file.yml@@otherhost@@rsenv_active
 rsenv swap in file.yml
 ```
 
@@ -460,7 +517,7 @@ ls -la *.rsenv_original
 
 # Manual restore
 mv file.yml.rsenv_original file.yml
-rm file.yml.*.rsenv_active
+rm file.yml@@*@@rsenv_active
 ```
 
 ### Swap file not in vault

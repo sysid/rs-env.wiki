@@ -55,6 +55,7 @@ Some commands require an initialized vault (`rsenv init vault`), while others wo
 | `swap init` | Initialize file for swapping |
 | `swap in` | Swap files in |
 | `swap out` | Swap files out |
+| `swap diff` | Show changes since swap-in |
 | `swap delete` | Delete swap configuration |
 | `sops encrypt` | Encrypt vault files (without --global) |
 | `sops decrypt` | Decrypt vault files (without --global) |
@@ -399,6 +400,55 @@ rsenv swap status --silent; echo $?
 # Script-friendly global check
 rsenv swap status --global --silent && echo "All clean"
 ```
+
+### swap diff
+
+Show what changed in swapped-in files since they were swapped in.
+
+```bash
+rsenv swap diff [OPTIONS] [FILES]...
+```
+
+| Argument | Description |
+|----------|-------------|
+| `FILES` | Entries to diff (if empty, diffs all swapped-in entries in the current vault) |
+
+| Option | Description |
+|--------|-------------|
+| `-p, --patch` | Show a full unified diff instead of a summary |
+| `--absolute` | Show absolute paths (default: relative) |
+| `-s, --silent` | Exit code only (0=clean, 1=changes, 2=unmanaged) |
+
+**Why it exists**: while a file is swapped in, its content lives in the project while the
+vault holds only the sentinel, so neither `git diff` shows anything. `swap diff` compares the
+live project content against the sentinel — the copy taken at swap-in, which is exactly what
+`swap out` will write back into the vault.
+
+**Baseline**: the swap-in snapshot. It resets on every swap out/in cycle, so this answers
+*"what changed during this working period"*, not *"how does my override differ from the
+committed original"*.
+
+Change markers: `A` added, `D` deleted, `M` modified, `T` type changed (file/dir/symlink).
+
+**Examples:**
+```bash
+# Summary of everything swapped in
+rsenv swap diff
+
+# Full unified diff for one entry
+rsenv swap diff --patch thoughts
+
+# Script-friendly check (0=clean, 1=changes, 2=unmanaged)
+rsenv swap diff --silent; echo $?
+```
+
+**Notes:**
+- Dot-file names are reported as they appear in the project (`.gitignore`), not in their
+  neutralized vault form (`dot.gitignore`).
+- Symlinks are compared by target and never followed.
+- Binary files are reported as changed but never rendered as a patch.
+- Entries swapped in by a **different host** are skipped: their sentinel describes that
+  machine's baseline, not yours.
 
 ### swap delete
 

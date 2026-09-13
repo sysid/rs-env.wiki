@@ -75,6 +75,7 @@
 
   - [The Swap Concept](File-Swapping#the-swap-concept)
   - [Commands](File-Swapping#commands)
+  - [Inspecting Changes](File-Swapping#inspecting-changes)
   - [Use Cases](File-Swapping#use-cases)
   - [Hostname Tracking](File-Swapping#hostname-tracking)
   - [RSENV_SWAPPED Marker](File-Swapping#rsenv_swapped-marker)

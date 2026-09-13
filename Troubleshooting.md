@@ -238,7 +238,7 @@ Another host has the file swapped in:
 rsenv swap status
 
 # Swap out on the other host first, or manually remove the marker file
-rm file.yml.otherhost.rsenv_active
+rm file.yml@@otherhost@@rsenv_active
 rsenv swap in file.yml
 ```
 
