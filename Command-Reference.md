@@ -55,7 +55,8 @@ Some commands require an initialized vault (`rsenv init vault`), while others wo
 | `swap init` | Initialize file for swapping |
 | `swap in` | Swap files in |
 | `swap out` | Swap files out |
-| `swap diff` | Show changes since swap-in |
+| `swap diff` | Show changes since swap-in (patch by default) |
+| `swap commit` | Swap out and commit this project's vault data |
 | `swap delete` | Delete swap configuration |
 | `sops encrypt` | Encrypt vault files (without --global) |
 | `sops decrypt` | Decrypt vault files (without --global) |
@@ -419,9 +420,16 @@ a subdirectory (`thoughts/research`), or an ancestor of several (`.`).
 
 | Option | Description |
 |--------|-------------|
-| `-p, --patch` | Show a full unified diff instead of a summary |
+| `-p, --patch` | Show the patch — the default, as in `git diff`; accepted for explicitness |
+| `--stat` | Show only the summary of changed files, without the patch |
+| `--no-pager` | Do not pipe the patch through the pager |
 | `--absolute` | Show absolute paths (default: relative) |
 | `-s, --silent` | Exit code only (0=clean, 1=changes, 2=unmanaged) |
+
+**Rendering**: output is git patch format, piped through the pager `git var GIT_PAGER`
+reports (`$GIT_PAGER` → `core.pager` → `$PAGER`). A `core.pager = delta` setup renders these
+diffs exactly as it renders git's. Paging is skipped when output is not a terminal, so pipes
+and scripts stay plain. Patch headers are project-relative so a viewer can open them.
 
 **Why it exists**: while a file is swapped in, its content lives in the project while the
 vault holds only the sentinel, so neither `git diff` shows anything. `swap diff` compares the
@@ -462,6 +470,80 @@ rsenv swap diff --silent thoughts/concepts.md; echo $?
 - Binary files are reported as changed but never rendered as a patch.
 - Entries swapped in by a **different host** are skipped: their sentinel describes that
   machine's baseline, not yours.
+
+### swap commit
+
+Swap out this project's data and commit it to the vault repo.
+
+```bash
+rsenv swap commit [OPTIONS]
+```
+
+| Option | Description |
+|--------|-------------|
+| `-a, --auto` | Use the generated commit message instead of opening the editor |
+| `--push` | Push the vault repo after a successful commit |
+
+**Why it exists**: while content is swapped in, `swap in` has *moved* the vault bytes into the
+project and left only a frozen sentinel behind. The live work therefore sits in the project
+directory alone — the project's own git ignores those paths, so it is in **no** repo at all
+until you swap out. `swap commit` closes that window.
+
+**What it does**, in order:
+
+1. reads the project's HEAD commit (before anything moves)
+2. `swap out` — the whole current vault, so the live bytes land in the vault
+3. stages and commits **only** `vaults/<name>-<id>/`
+
+Step 3 is the difference from `cd ~/.rsenv && git add . && git commit`: that sweeps every
+vault on the machine into one commit. `swap commit` never touches another project's vault,
+even when one has pending changes.
+
+**The commit message** records the project's HEAD as the link between a vault state and the
+project state it belongs to:
+
+```
+vault(myproject): checkpoint @ a3bddf6
+
+project:        /home/you/dev/myproject
+project-commit: a3bddf6028e11155c9f2bd66776d395a99a3ef83 (main)
+
+ M swap/thoughts/notes.md
+ A swap/thoughts/research/2026-09-13-ranking.md
+```
+
+Without `-a`, your editor opens with exactly this message prefilled; quitting without saving
+aborts the commit (the swap-out has already happened). Variants of the `project-commit:` line:
+
+| Project state | Recorded as |
+|---|---|
+| clean | `<sha> (main)` |
+| uncommitted changes | `<sha> (main, dirty)` |
+| repo without commits | `(no commits yet on main)` |
+| not a git repo | `(not a git repository)` |
+
+**Safety**: refuses to commit anything under `envs/` or `guarded/` that is not `.enc`, and
+likewise a plaintext `dot.envrc`. The vault `.gitignore` covers `envs/` globally, but
+`guarded/` relies on per-file entries written by `guard add` — a stale entry would otherwise
+leak plaintext into a pushed repo. Nothing is committed when this fires.
+
+**Examples:**
+```bash
+# Checkpoint with a generated message
+rsenv swap commit -a
+
+# Write your own message, prefilled with the project link
+rsenv swap commit
+
+# Checkpoint and push the vault repo
+rsenv swap commit -a --push
+```
+
+**Notes:**
+- Leaves the project **swapped out**. Run `rsenv swap in` to resume working.
+- Exits without committing (and says so) when the vault has no changes.
+- Unlike `swap status` and `swap diff`, `-s` is *not* an option here; `-a` selects the
+  generated message, and `-s/--silent` keeps its "exit code only" meaning elsewhere.
 
 ### swap delete
 

@@ -174,19 +174,42 @@ swapped path, and the vault has no live copy. `rsenv swap diff` closes that gap 
 leaving the project directory.
 
 ```bash
-$ rsenv swap diff
+$ rsenv swap diff --stat
 thoughts:
   M docs/SEARCH.md
   A research/2026-09-13-ranking.md
   D todo.md
 
-$ rsenv swap diff --patch docs/SEARCH.md
---- baseline:docs/SEARCH.md
-+++ docs/SEARCH.md
+$ rsenv swap diff thoughts/docs/SEARCH.md
+thoughts:
+  M docs/SEARCH.md
+diff --git a/thoughts/docs/SEARCH.md b/thoughts/docs/SEARCH.md
+--- a/thoughts/docs/SEARCH.md
++++ b/thoughts/docs/SEARCH.md
 @@ -12,6 +12,7 @@
  ranking applied after filter
 +geo-distance sort disabled for tariffs
 ```
+
+### Rendering, and your pager
+
+The patch is the **default** view, as in `git diff`; `--stat` asks for the summary alone.
+
+Output is emitted in git's patch format and piped through the pager `git var GIT_PAGER`
+reports, which resolves `$GIT_PAGER` then `core.pager` then `$PAGER` exactly as git does. A
+`core.pager = delta` setup therefore renders these diffs with the same syntax highlighting,
+side-by-side layout and file hyperlinks it gives git — no rsenv-specific configuration.
+
+| | |
+|---|---|
+| Output is not a terminal | Paging is skipped, so pipes and scripts get plain text |
+| `--no-pager` | Skips paging even on a terminal |
+| Pager missing or broken | Falls back to plain stdout rather than losing the diff |
+| Quitting the pager early | Exits cleanly (a closed pipe is a user action, not an error) |
+
+Patch headers are **project-relative** (`a/thoughts/docs/SEARCH.md`, not `a/docs/SEARCH.md`),
+because a viewer resolves them against the working directory — an entry-relative path would
+make delta's file links point at something that does not exist.
 
 Markers: `A` added, `D` deleted, `M` modified, `T` type changed (file/dir/symlink).
 
@@ -232,6 +255,44 @@ content back into the vault and the next `swap in` takes a fresh sentinel.
 # 0=clean, 1=changes, 2=unmanaged
 rsenv swap diff --silent; echo $?
 ```
+
+## Checkpointing Into the Vault
+
+`swap diff` shows you what changed. `swap commit` *saves* it.
+
+While content is swapped in, the live bytes are in the project and the vault holds only the
+frozen sentinel. The project's own git ignores those paths, so that work is in **no** git
+repo at all until you swap out. A long-lived swap is therefore unbacked work.
+
+```bash
+rsenv swap commit -a        # swap out + commit, generated message
+rsenv swap commit           # same, but your editor opens prefilled
+rsenv swap commit -a --push # and push the vault repo
+```
+
+The commit is scoped to `vaults/<name>-<id>/` alone — other projects' vaults stay untouched
+even when they have pending changes. The message records the **project's** HEAD commit, which
+is the link between a state in the vault and the project state it belongs to:
+
+```
+vault(myproject): checkpoint @ a3bddf6
+
+project:        /home/you/dev/myproject
+project-commit: a3bddf6028e11155c9f2bd66776d395a99a3ef83 (main)
+
+ M swap/thoughts/notes.md
+```
+
+| Behaviour worth knowing | |
+|---|---|
+| Post-condition | The project is left **swapped out** — run `swap in` to resume |
+| Nothing changed | Says so and exits without committing |
+| Editor quit without saving | Commit aborted; the swap-out has already happened |
+| Project is dirty | Recorded as `(main, dirty)` — the hash alone would be a half-truth |
+| Plaintext in `envs/` or `guarded/` | Refuses to commit and names the file |
+| `-s` | Not an option here; `-a` selects the generated message |
+
+See [Command Reference](Command-Reference#swap-commit) for the full option list.
 
 ## Use Cases
 
