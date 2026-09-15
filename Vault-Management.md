@@ -41,7 +41,7 @@ PROJECT                              VAULT
 
 ```bash
 cd /path/to/myproject
-rsenv init vault
+rsenv vault init
 ```
 
 **What this does:**
@@ -56,10 +56,10 @@ rsenv init vault
 
 ```bash
 # Use absolute paths for symlinks (default: relative)
-rsenv init vault --absolute
+rsenv vault init --absolute
 
 # Initialize specific directory
-rsenv init vault /path/to/project
+rsenv vault init /path/to/project
 ```
 
 ### Check Status
@@ -80,7 +80,7 @@ Vault: /home/user/.rsenv/vaults/myproject-a1b2c3d4
 ### Reset (Undo Initialization)
 
 ```bash
-rsenv init reset
+rsenv vault reset
 ```
 
 **What this does:**
@@ -190,7 +190,7 @@ The rsenv section has **three markers**:
 | `rsenv end` | End of rsenv-managed content |
 
 **Header (start → vars):**
-- Managed by `rsenv init vault` and `rsenv init reconnect`
+- Managed by `rsenv vault init` and `rsenv vault reconnect`
 - Contains metadata comments (`config.*`, `state.*`)
 - Exports `RSENV_VAULT` path
 - **Never modified** by `rsenv env envrc`
@@ -283,7 +283,7 @@ ls ~/.rsenv/vaults/
 
 ### Cleaning Up Old Vaults
 
-Vaults are not automatically deleted when you `rsenv init reset`. Manual cleanup:
+Vaults are not automatically deleted when you `rsenv vault reset`. Manual cleanup:
 
 ```bash
 # List vaults
@@ -300,7 +300,7 @@ rm -rf ~/.rsenv/vaults/old-project-12345678
 Guard sensitive files immediately when creating a project:
 
 ```bash
-rsenv init vault
+rsenv vault init
 rsenv guard add .credentials/api-key
 rsenv guard add config/secrets.yaml
 ```
@@ -322,11 +322,11 @@ Relative symlinks (default) work better if you move your home directory or use d
 
 ```bash
 # Default behavior - relative
-rsenv init vault
+rsenv vault init
 rsenv guard add secrets.yaml
 
 # Explicit relative
-rsenv init vault  # default is relative
+rsenv vault init  # default is relative
 ```
 
 ### Document Your Vault Structure
@@ -357,7 +357,7 @@ EOF
 
 ```bash
 # Initialize the vault
-rsenv init vault
+rsenv vault init
 ```
 
 ### Broken symlink
@@ -367,7 +367,7 @@ rsenv init vault
 ls -la $RSENV_VAULT
 
 # Reinitialize if needed
-rsenv init vault
+rsenv vault init
 ```
 
 ### Wrong vault path

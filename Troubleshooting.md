@@ -36,7 +36,7 @@ Project doesn't have a vault:
 
 ```bash
 # Initialize
-rsenv init vault
+rsenv vault init
 
 # Or check if you're in the right directory
 pwd
@@ -50,10 +50,10 @@ ls -la .envrc
 ls -la .envrc
 
 # If vault exists but symlink is broken
-rsenv init vault  # Will detect existing vault
+rsenv vault init  # Will detect existing vault
 
 # If vault was deleted
-rsenv init vault  # Creates new vault
+rsenv vault init  # Creates new vault
 ```
 
 ### "Cannot find vault" after directory move
@@ -63,8 +63,8 @@ If you moved your project directory:
 ```bash
 # Symlinks may be broken if relative
 # Reinitialize with absolute paths
-rsenv init reset
-rsenv init vault --absolute
+rsenv vault reset
+rsenv vault init --absolute
 ```
 
 ### Wrong vault connected
@@ -74,8 +74,8 @@ rsenv init vault --absolute
 rsenv info
 
 # Reset and reinitialize
-rsenv init reset
-rsenv init vault
+rsenv vault reset
+rsenv vault init
 ```
 
 ## Environment Issues
@@ -421,13 +421,13 @@ If all else fails:
 cp -r $RSENV_VAULT ~/vault-backup
 
 # Reset project
-rsenv init reset
+rsenv vault reset
 
 # Delete vault
 rm -rf $RSENV_VAULT
 
 # Start fresh
-rsenv init vault
+rsenv vault init
 ```
 
 ## Getting Help

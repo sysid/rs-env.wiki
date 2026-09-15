@@ -258,16 +258,17 @@ rsenv swap diff --silent; echo $?
 
 ## Checkpointing Into the Vault
 
-`swap diff` shows you what changed. `swap commit` *saves* it.
+`swap diff` shows you what changed. `vault commit` *saves* it.
 
 While content is swapped in, the live bytes are in the project and the vault holds only the
 frozen sentinel. The project's own git ignores those paths, so that work is in **no** git
 repo at all until you swap out. A long-lived swap is therefore unbacked work.
 
 ```bash
-rsenv swap commit -a        # swap out + commit, generated message
-rsenv swap commit           # same, but your editor opens prefilled
-rsenv swap commit -a --push # and push the vault repo
+rsenv swap out               # required first: vault commit never swaps
+rsenv vault commit -a        # commit, generated message
+rsenv vault commit           # same, but your editor opens prefilled
+rsenv vault commit -a --push # and push the vault repo
 ```
 
 The commit is scoped to `vaults/<name>-<id>/` alone — other projects' vaults stay untouched
@@ -285,14 +286,14 @@ project-commit: a3bddf6028e11155c9f2bd66776d395a99a3ef83 (main)
 
 | Behaviour worth knowing | |
 |---|---|
-| Post-condition | The project is left **swapped out** — run `swap in` to resume |
+| Pre-condition | The project must be **swapped out**; it refuses and names the paths otherwise |
 | Nothing changed | Says so and exits without committing |
-| Editor quit without saving | Commit aborted; the swap-out has already happened |
+| Editor quit without saving | Commit aborted; the vault is left untouched |
 | Project is dirty | Recorded as `(main, dirty)` — the hash alone would be a half-truth |
 | Plaintext in `envs/` or `guarded/` | Refuses to commit and names the file |
 | `-s` | Not an option here; `-a` selects the generated message |
 
-See [Command Reference](Command-Reference#swap-commit) for the full option list.
+See [Command Reference](Command-Reference#vault-commit) for the full option list.
 
 ## Use Cases
 
@@ -374,39 +375,74 @@ rm $RSENV_VAULT/swap/config/application.yml@@otherhost@@rsenv_active
 rsenv swap in config/application.yml
 ```
 
-## RSENV_SWAPPED Marker
+## Detecting Swap State
 
-rsenv tracks swap state via an environment variable in your vault's `dot.envrc`:
+Swap state is **derived**, never stored. The authoritative source is the set of sentinels
+under `$RSENV_VAULT/swap/`, which `rsenv swap status --silent` reports as an exit code:
+
+| Exit code | Meaning |
+|-----------|---------|
+| `0` | Clean - nothing swapped in |
+| `1` | Dirty - at least one file swapped in |
+| `2` | Unmanaged - no vault for this directory |
+
+### Exporting it for other programs
+
+Prompt tools (starship), editors and scripts read `RSENV_SWAPPED` from the environment, so
+derive it once at **top level** in `dot.envrc` - direnv then exports it like any other var:
 
 ```bash
-export RSENV_SWAPPED=1
+# at the END of dot.envrc, so rsenv is already on PATH
+rsenv swap status --silent >/dev/null 2>&1
+[[ $? -eq 1 ]] && export RSENV_SWAPPED=1 || unset RSENV_SWAPPED
 ```
 
-### Behavior
+`unset` rather than `=0` keeps the variable absent when nothing is swapped, so consumers
+can test presence (`${RSENV_SWAPPED-}`) and it does not clutter the environment. direnv
+tracks the removal and unexports it on the next evaluation.
 
-- **swap in**: Adds `RSENV_SWAPPED=1` (idempotent - only added once)
-- **swap out**: Removes marker only when ALL files are swapped out
+Line order does not matter for what gets exported - direnv publishes the final
+environment - but it does matter for anything *in the file* that reads the variable.
 
-### Use in Scripts
-
-Detect if development overrides are active:
+The exported value is a snapshot from the last direnv evaluation, so re-trigger direnv
+after changing swap state (`rsenv swap in/out` no longer touches `dot.envrc`, which is the
+whole point - so nothing invalidates the cache by itself):
 
 ```bash
-# In your .envrc or scripts
-if [[ -n "$RSENV_SWAPPED" ]]; then
-    echo "Warning: Development overrides active"
-fi
+swapin() {
+    rsenv swap in thoughts
+    direnv allow      # refreshes the exported RSENV_SWAPPED
+}
 ```
+
+Code *inside* `dot.envrc` that must be correct regardless - a guard in an interactive
+shell function, say - should re-derive at the point of use rather than trust the snapshot.
 
 ### CI/CD Safety
 
 ```bash
 # Fail CI if files are swapped
-if [[ "$RSENV_SWAPPED" == "1" ]]; then
+if ! rsenv swap status --silent; then
     echo "Error: Cannot build with swapped files"
     exit 1
 fi
 ```
+
+### Why not a stored marker?
+
+Up to v5.5.0 rsenv appended a literal `export RSENV_SWAPPED=1` to the vault's `dot.envrc`
+on swap-in and removed it on swap-out. That was wrong on two counts:
+
+- `dot.envrc` is **content-addressed** (`dot.envrc.<hash>.enc`) and SOPS-encrypted, so the
+  hash flipped with swap state. `rsenv sops status --global` reported every swapped-in
+  vault as stale, and the pre-commit hook - which checks *all* vaults - blocked unrelated
+  commits. Re-encrypting instead just baked transient state into the ciphertext and
+  rewrote a fresh encrypted blob on every swap cycle.
+- The marker was appended at end-of-file, i.e. *after* the code that read it, so within a
+  single direnv evaluation it had no effect at all.
+
+`scripts/migrate_swapped_marker.py` in the rs-env repo migrates existing vaults; run
+`rsenv sops encrypt --global` afterwards.
 
 ## Dotfile Handling
 
@@ -465,8 +501,8 @@ git commit -m "Feature complete"
 In your CI pipeline, ensure nothing is swapped:
 
 ```bash
-# In CI script - check RSENV_SWAPPED marker
-if [[ "$RSENV_SWAPPED" == "1" ]]; then
+# In CI script - exit code 1 means something is swapped in
+if ! rsenv swap status --silent; then
     echo "Error: Files are swapped in"
     exit 1
 fi

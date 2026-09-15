@@ -74,6 +74,11 @@ file_extensions_enc = [
     "json",
 ]
 
+# Re-encrypt the vault before `rsenv vault commit` stages it (default: true).
+# Turning this off means a plaintext edit made while swapped in is committed as
+# stale ciphertext, because the commit stages whatever .enc happens to exist.
+encrypt_on_commit = true
+
 # Specific filenames to encrypt
 file_names_enc = [
     "dot_pypirc",
@@ -107,6 +112,7 @@ file_names_dec = []
 | `sops.file_names_enc` | `[]` | Exact filenames to encrypt |
 | `sops.file_extensions_dec` | `["enc"]` | Extensions to decrypt |
 | `sops.file_names_dec` | `[]` | Exact filenames to decrypt |
+| `sops.encrypt_on_commit` | `true` | Re-encrypt the vault before `rsenv vault commit` stages it (`--no-encrypt` overrides per run) |
 
 ## Environment Variables
 
@@ -120,6 +126,7 @@ Override any setting via environment variables with `RSENV_` prefix:
 | `sops.age_key` | `RSENV_SOPS__AGE_KEY` |
 | `sops.file_extensions_enc` | `RSENV_SOPS__FILE_EXTENSIONS_ENC` |
 | `sops.file_names_enc` | `RSENV_SOPS__FILE_NAMES_ENC` |
+| `sops.encrypt_on_commit` | `RSENV_SOPS__ENCRYPT_ON_COMMIT` |
 
 ### Array Values
 

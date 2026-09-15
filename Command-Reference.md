@@ -19,7 +19,7 @@ rsenv [OPTIONS] <COMMAND>
 
 ## Vault Requirements
 
-Some commands require an initialized vault (`rsenv init vault`), while others work standalone with just `.env` files.
+Some commands require an initialized vault (`rsenv vault init`), while others work standalone with just `.env` files.
 
 ### Standalone Commands (No Vault Required)
 
@@ -37,7 +37,7 @@ Some commands require an initialized vault (`rsenv init vault`), while others wo
 | `env edit` | Edit environment file |
 | `env edit-leaf` | Edit leaf and parents |
 | `env tree-edit` | Side-by-side editing |
-| `init vault` | Create new vault |
+| `vault init` | Create new vault |
 | `config show` | Show merged configuration |
 | `config path` | Show config file paths |
 | `config init --global` | Create global config |
@@ -56,7 +56,7 @@ Some commands require an initialized vault (`rsenv init vault`), while others wo
 | `swap in` | Swap files in |
 | `swap out` | Swap files out |
 | `swap diff` | Show changes since swap-in (patch by default) |
-| `swap commit` | Swap out and commit this project's vault data |
+| `vault commit` | Commit this project's vault data (must be swapped out) |
 | `swap delete` | Delete swap configuration |
 | `sops encrypt` | Encrypt vault files (without --global) |
 | `sops decrypt` | Decrypt vault files (without --global) |
@@ -64,31 +64,32 @@ Some commands require an initialized vault (`rsenv init vault`), while others wo
 | `sops status` | Encryption status (without --global) |
 | `config edit` | Edit vault config (without --global) |
 | `info` | Show project/vault status |
-| `init reset` | Reset (restore files, remove symlink) |
-| `init reconnect` | Reconnect to existing vault |
+| `vault reset` | Reset (restore files, remove symlink) |
+| `vault reconnect` | Reconnect to existing vault |
 
 **Note:** `swap status` and `swap out --global` gracefully return empty results if no vault is found.
 
-## init
+## vault
 
-Initialize and manage vault for a project.
+Create, connect and commit the project's vault.
 
 ```bash
-rsenv init <COMMAND>
+rsenv vault <COMMAND>
 ```
 
 | Command | Description |
 |---------|-------------|
-| `vault` | Create vault for project |
-| `reset` | Undo init: restore files, remove .envrc symlink |
+| `init` | Create vault for project |
+| `reset` | Undo init: restore files, remove .envrc symlink (vault kept) |
 | `reconnect` | Reconnect project to existing vault |
+| `commit` | Commit this project's vault data to the vault repo |
 
-### init vault
+### vault init
 
 Create a vault for a project.
 
 ```bash
-rsenv init vault [OPTIONS] [PROJECT]
+rsenv vault init [OPTIONS] [PROJECT]
 ```
 
 | Argument | Description |
@@ -101,17 +102,17 @@ rsenv init vault [OPTIONS] [PROJECT]
 
 **Examples:**
 ```bash
-rsenv init vault
-rsenv init vault ~/myproject
-rsenv init vault --absolute
+rsenv vault init
+rsenv vault init ~/myproject
+rsenv vault init --absolute
 ```
 
-### init reset
+### vault reset
 
 Undo initialization: restore guarded files, remove .envrc symlink.
 
 ```bash
-rsenv init reset [PROJECT]
+rsenv vault reset [PROJECT]
 ```
 
 | Argument | Description |
@@ -120,12 +121,12 @@ rsenv init reset [PROJECT]
 
 **Note:** The vault directory is NOT deleted.
 
-### init reconnect
+### vault reconnect
 
 Reconnect a project to an existing vault (re-create .envrc symlink).
 
 ```bash
-rsenv init reconnect <ENVRC_PATH>
+rsenv vault reconnect <ENVRC_PATH>
 ```
 
 | Argument | Description |
@@ -134,8 +135,122 @@ rsenv init reconnect <ENVRC_PATH>
 
 **Example:**
 ```bash
-rsenv init reconnect ~/.rsenv/vaults/myproject-abc123/dot.envrc
+rsenv vault reconnect ~/.rsenv/vaults/myproject-abc123/dot.envrc
 ```
+
+### vault commit
+
+Commit this project's vault data to the vault repo.
+
+**Requires the project to be swapped out.** It does not swap anything itself — see
+*Why it refuses* below.
+
+```bash
+rsenv vault commit [OPTIONS]
+```
+
+| Option | Description |
+|--------|-------------|
+| `-a, --auto` | Use the generated commit message instead of opening the editor |
+| `--push` | Push the vault repo after a successful commit |
+| `--no-encrypt` | Skip re-encryption for this run, overriding `sops.encrypt_on_commit` |
+
+**Why it exists**: `cd ~/.rsenv && git add . && git commit` sweeps every vault on the machine
+into a single commit. This makes **one** commit scoped to `vaults/<name>-<id>/`, so another
+project's pending changes stay out of it even when it has some — and stamps the project's
+HEAD into the message as the link back.
+
+**What it does**, in order:
+
+1. verifies the project is swapped out, refusing and naming the paths otherwise
+2. reads the project's HEAD commit
+3. re-encrypts the vault (`sops.encrypt_on_commit`, default `true`)
+4. stages and commits **only** `vaults/<name>-<id>/`
+
+**Why it refuses**: while a file is swapped in, `swap in` has *moved* the vault bytes into the
+project and left a frozen sentinel behind. Committing then would record the sentinel, not your
+work. Swapping out is left to you deliberately: it is your `swap out` that also lets direnv
+refresh `RSENV_SWAPPED`, which this command — being a child process — cannot do.
+
+```
+$ rsenv vault commit -a
+error: refusing to commit while the project is swapped in:
+  thoughts
+The vault holds frozen sentinels for these paths, so this commit would record stale
+content. Run `rsenv swap out` first.
+```
+
+Sentinels belonging to **another host** do not block: they are that machine's baseline, and
+`swap out` refuses to touch them, so there would be no way forward.
+
+**The commit message** records the project's HEAD as the link between a vault state and the
+project state it belongs to:
+
+```
+vault(myproject): checkpoint @ a3bddf6
+
+project:        /home/you/dev/myproject
+project-commit: a3bddf6028e11155c9f2bd66776d395a99a3ef83 (main)
+
+ M swap/thoughts/notes.md
+ A swap/thoughts/research/2026-09-13-ranking.md
+```
+
+Without `-a`, your editor opens with exactly this message prefilled; quitting without saving
+aborts the commit, leaving the vault untouched. Variants of the `project-commit:` line:
+
+| Project state | Recorded as |
+|---|---|
+| clean | `<sha> (main)` |
+| uncommitted changes | `<sha> (main, dirty)` |
+| repo without commits | `(no commits yet on main)` |
+| not a git repo | `(not a git repository)` |
+
+**Encryption**: step 3 runs before staging, so the `.enc` files committed in step 4 match the
+plaintext they came from — which is already final, since the project is verified swapped out. Without it the commit stages whatever `.enc` happens to exist,
+so a plaintext edit made while swapped in is committed as stale ciphertext. It encrypts only
+what is pending or stale, so an unchanged vault produces no new blobs. Disable per vault or
+globally:
+
+```toml
+[sops]
+encrypt_on_commit = false
+```
+
+`--no-encrypt` skips step 3 for one run whatever the config says — for checkpointing when the
+key is unavailable (no GPG agent, no YubiKey plugged in). There is no matching `--encrypt`:
+run `rsenv sops encrypt` before committing instead.
+
+If no `gpg_key` or `age_key` is configured and something needs encrypting, the commit fails
+with that error rather than committing stale ciphertext. Nothing is staged.
+
+**Safety**: refuses to commit anything under `envs/` or `guarded/` that is not `.enc`, and
+likewise a plaintext `dot.envrc`. The vault `.gitignore` covers `envs/` globally, but
+`guarded/` relies on per-file entries written by `guard add` — a stale entry would otherwise
+leak plaintext into a pushed repo. Nothing is committed when this fires.
+
+**Examples:**
+```bash
+# Checkpoint with a generated message
+rsenv vault commit -a
+
+# Write your own message, prefilled with the project link
+rsenv vault commit
+
+# Checkpoint and push the vault repo
+rsenv vault commit -a --push
+
+# Checkpoint without re-encrypting (e.g. GPG key not available right now)
+rsenv vault commit -a --no-encrypt
+```
+
+**Notes:**
+- Requires the project to be **swapped out**; run `rsenv swap out` first. Nothing is staged
+  and nothing is committed when it refuses.
+- Leaves swap state untouched — it never swaps anything in or out.
+- Exits without committing (and says so) when the vault has no changes.
+- Unlike `swap status` and `swap diff`, `-s` is *not* an option here; `-a` selects the
+  generated message, and `-s/--silent` keeps its "exit code only" meaning elsewhere.
 
 ## env
 
@@ -471,80 +586,6 @@ rsenv swap diff --silent thoughts/concepts.md; echo $?
 - Entries swapped in by a **different host** are skipped: their sentinel describes that
   machine's baseline, not yours.
 
-### swap commit
-
-Swap out this project's data and commit it to the vault repo.
-
-```bash
-rsenv swap commit [OPTIONS]
-```
-
-| Option | Description |
-|--------|-------------|
-| `-a, --auto` | Use the generated commit message instead of opening the editor |
-| `--push` | Push the vault repo after a successful commit |
-
-**Why it exists**: while content is swapped in, `swap in` has *moved* the vault bytes into the
-project and left only a frozen sentinel behind. The live work therefore sits in the project
-directory alone — the project's own git ignores those paths, so it is in **no** repo at all
-until you swap out. `swap commit` closes that window.
-
-**What it does**, in order:
-
-1. reads the project's HEAD commit (before anything moves)
-2. `swap out` — the whole current vault, so the live bytes land in the vault
-3. stages and commits **only** `vaults/<name>-<id>/`
-
-Step 3 is the difference from `cd ~/.rsenv && git add . && git commit`: that sweeps every
-vault on the machine into one commit. `swap commit` never touches another project's vault,
-even when one has pending changes.
-
-**The commit message** records the project's HEAD as the link between a vault state and the
-project state it belongs to:
-
-```
-vault(myproject): checkpoint @ a3bddf6
-
-project:        /home/you/dev/myproject
-project-commit: a3bddf6028e11155c9f2bd66776d395a99a3ef83 (main)
-
- M swap/thoughts/notes.md
- A swap/thoughts/research/2026-09-13-ranking.md
-```
-
-Without `-a`, your editor opens with exactly this message prefilled; quitting without saving
-aborts the commit (the swap-out has already happened). Variants of the `project-commit:` line:
-
-| Project state | Recorded as |
-|---|---|
-| clean | `<sha> (main)` |
-| uncommitted changes | `<sha> (main, dirty)` |
-| repo without commits | `(no commits yet on main)` |
-| not a git repo | `(not a git repository)` |
-
-**Safety**: refuses to commit anything under `envs/` or `guarded/` that is not `.enc`, and
-likewise a plaintext `dot.envrc`. The vault `.gitignore` covers `envs/` globally, but
-`guarded/` relies on per-file entries written by `guard add` — a stale entry would otherwise
-leak plaintext into a pushed repo. Nothing is committed when this fires.
-
-**Examples:**
-```bash
-# Checkpoint with a generated message
-rsenv swap commit -a
-
-# Write your own message, prefilled with the project link
-rsenv swap commit
-
-# Checkpoint and push the vault repo
-rsenv swap commit -a --push
-```
-
-**Notes:**
-- Leaves the project **swapped out**. Run `rsenv swap in` to resume working.
-- Exits without committing (and says so) when the vault has no changes.
-- Unlike `swap status` and `swap diff`, `-s` is *not* an option here; `-a` selects the
-  generated message, and `-s/--silent` keeps its "exit code only" meaning elsewhere.
-
 ### swap delete
 
 Delete swap files from vault (remove override + backup).
@@ -857,7 +898,6 @@ rsenv completion fish > ~/.config/fish/completions/rsenv.fish
 | Variable | Description |
 |----------|-------------|
 | `RSENV_VAULT` | Path to current project's vault (set by rsenv) |
-| `RSENV_SWAPPED` | Set to `1` when files are swapped in (managed by rsenv) |
 | `RSENV_BASE_DIR` | Override base directory |
 | `RSENV_EDITOR` | Override editor |
 | `RSENV_SOPS__GPG_KEY` | Override SOPS GPG key |

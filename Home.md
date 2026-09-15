@@ -56,7 +56,7 @@ With this single connection, rsenv provides:
 
 | Command | Description |
 |---------|-------------|
-| `rsenv init vault` | Initialize vault for current project |
+| `rsenv vault init` | Initialize vault for current project |
 | `rsenv env build <file>` | Build hierarchical environment |
 | `rsenv env select` | Interactive environment selection |
 | `rsenv guard add <file>` | Move file to vault, create symlink |

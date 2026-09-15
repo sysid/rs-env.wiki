@@ -78,7 +78,7 @@
   - [Inspecting Changes](File-Swapping#inspecting-changes)
   - [Use Cases](File-Swapping#use-cases)
   - [Hostname Tracking](File-Swapping#hostname-tracking)
-  - [RSENV_SWAPPED Marker](File-Swapping#rsenv_swapped-marker)
+  - [Detecting Swap State](File-Swapping#detecting-swap-state)
   - [Dotfile Handling](File-Swapping#dotfile-handling)
   - [Workflow Example](File-Swapping#workflow-example)
   - [File Locations](File-Swapping#file-locations)
@@ -114,7 +114,7 @@
 
   - [Global Options](Command-Reference#global-options)
   - [Vault Requirements](Command-Reference#vault-requirements)
-  - [init](Command-Reference#init)
+  - [vault](Command-Reference#vault)
   - [env](Command-Reference#env)
   - [guard](Command-Reference#guard)
   - [swap](Command-Reference#swap)

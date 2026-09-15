@@ -133,7 +133,7 @@ v2 adds three major capabilities beyond environment management:
 Unified secure storage outside your project:
 
 ```bash
-rsenv init vault        # Create vault for project
+rsenv vault init        # Create vault for project
 rsenv info              # Show vault status
 ```
 
@@ -185,7 +185,6 @@ New variables in v2:
 | Variable | Purpose |
 |----------|---------|
 | `RSENV_VAULT` | Path to current project's vault |
-| `RSENV_SWAPPED` | Set to `1` when files are swapped in |
 | `RSENV_VAULT_BASE_DIR` | Override vault base directory |
 
 ## Gradual Adoption
@@ -193,7 +192,7 @@ New variables in v2:
 You can adopt v2 features incrementally:
 
 1. **Day 1**: Use `rsenv env` commands (drop-in replacement)
-2. **Later**: Initialize vault with `rsenv init vault`
+2. **Later**: Initialize vault with `rsenv vault init`
 3. **As needed**: Guard sensitive files, set up swapping
 
 The vault features are optional. You can use rsenv purely for environment hierarchy management, just like v1.

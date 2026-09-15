@@ -26,7 +26,7 @@ For detailed installation instructions, see [Installation](Installation).
 cd ~/myproject
 
 # Initialize a vault
-rsenv init vault
+rsenv vault init
 
 # Check what happened
 rsenv info
@@ -140,7 +140,7 @@ If you need to undo initialization:
 
 ```bash
 # Restore all guarded files, remove .envrc symlink
-rsenv init reset
+rsenv vault reset
 
 # Note: Vault directory is NOT deleted (manual cleanup required)
 ```
@@ -183,7 +183,7 @@ direnv allow
 
 **"Vault not initialized" error:**
 ```bash
-rsenv init vault
+rsenv vault init
 ```
 
 **Wrong environment loaded:**
