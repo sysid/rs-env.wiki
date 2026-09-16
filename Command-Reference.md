@@ -32,6 +32,7 @@ Some commands require an initialized vault (`rsenv vault init`), while others wo
 | `env files` | List files in hierarchy |
 | `env link` | Link parent-child files |
 | `env unlink` | Remove parent link |
+| `env init` | Recreate the default env files (existing files swept to `<name>.bkp.<ext>`) |
 | `env leaves` | List leaf files |
 | `env branches` | Show all branches |
 | `env edit` | Edit environment file |
@@ -386,6 +387,55 @@ Remove parent link from env file.
 ```bash
 rsenv env unlink <FILE>
 ```
+
+### env init
+
+Recreate the six default env files in the vault's `envs/` directory: `none.env`, `local.env`, `test.env`, `int.env`, `e2e.env`, `prod.env`. `none.env` is the hierarchy root; the other five declare it as their parent.
+
+```bash
+rsenv env init [OPTIONS]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--clear` | Delete existing files instead of backing them up |
+
+Requires a vault — fails with `No vault found. Run 'rsenv vault init' first.` otherwise. The `envs/` directory is created if it is missing, so this also repairs a vault whose `envs/` was deleted outright.
+
+**The sweep.** Before writing the defaults, **every** file directly in `envs/` is moved aside — not just the six defaults, and not just `*.env`. The marker `.bkp` is inserted before the extension:
+
+```
+local.env    →  local.bkp.env
+custom.env   →  custom.bkp.env
+README.md    →  README.bkp.md
+NOTES        →  NOTES.bkp        # no extension: marker appended
+```
+
+The marker goes *before* the extension so the backup keeps the extension of the original. Both the vault's `*.env` gitignore and `sops.file_extensions_enc` key off that extension, so a backup is still ignored by git and still encrypted by `rsenv sops encrypt` — a trailing `local.env.bkp` would be covered by neither and would wedge `rsenv vault commit`, which refuses any non-`.enc` file under `envs/`.
+
+Files that are already backups are skipped by the sweep, so backups never cascade into `local.bkp.bkp.env`. **A backup therefore holds only the immediately previous version, and a second `env init` overwrites it.** For anything older, use the vault's git history — see [Backup and Recovery](Backup-and-Recovery#recovery).
+
+**Examples:**
+```bash
+# Regenerate the defaults, keeping one generation of backups
+rsenv env init
+
+# Start from a clean envs/ with no backups kept
+rsenv env init --clear
+
+# Inspect what was swept aside
+ls $RSENV_VAULT/envs/*.bkp.*
+```
+
+**Output:**
+```
+Backed up    6 files
+Initialized  6 env files in /home/user/.rsenv/vaults/myproject-abc123/envs
+```
+
+With `--clear` the first line reads `Removed 6 files`; it is omitted entirely when there was nothing to sweep.
+
+> **Note:** rsenv 6.0.0 wrote backups the other way round, as `local.env.bkp`. Those files are still recognised as backups, so a sweep leaves them alone rather than burying them deeper — but their `.bkp` extension is outside both the gitignore and the encryption patterns, so they sit in `envs/` as plaintext that `rsenv sops encrypt` will not touch and that makes `rsenv vault commit` refuse the whole commit. Salvage anything you need from them and delete them.
 
 ## guard
 

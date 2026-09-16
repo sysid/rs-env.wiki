@@ -104,6 +104,15 @@
   - [Pre-commit Hook](SOPS-Encryption#pre-commit-hook)
   - [Related](SOPS-Encryption#related)
   </details>
+- <details><summary><a href="Backup-and-Recovery">Backup and Recovery</a></summary>
+
+  - [What Is Actually Durable](Backup-and-Recovery#what-is-actually-durable)
+  - [Why the Hash Is Part of the Filename](Backup-and-Recovery#why-the-hash-is-part-of-the-filename)
+  - [Setting Up the Vault Repository](Backup-and-Recovery#setting-up-the-vault-repository)
+  - [Routine Backup](Backup-and-Recovery#routine-backup)
+  - [Recovery](Backup-and-Recovery#recovery)
+  - [What Is Not Backed Up](Backup-and-Recovery#what-is-not-backed-up)
+  </details>
 
 </details>
 

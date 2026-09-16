@@ -47,6 +47,7 @@ With this single connection, rsenv provides:
 ### Security
 - **[Vault Management](Vault-Management)** - Initialize project-bound workspaces, guard sensitive files
 - **[SOPS Encryption](SOPS-Encryption)** - Encrypt selective content with GPG or Age
+- **[Backup and Recovery](Backup-and-Recovery)** - Make the vault durable, and restore an earlier version
 
 ### Development Workflow
 - **[File Overrides](File-Swapping)** - Temporary file overrides for development without polluting

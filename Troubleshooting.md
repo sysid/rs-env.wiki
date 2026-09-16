@@ -417,7 +417,10 @@ direnv --version
 If all else fails:
 
 ```bash
-# Backup vault first!
+# Checkpoint the vault first, so this is recoverable (see Backup and Recovery)
+rsenv swap out && rsenv vault commit -a
+
+# Belt and braces: a plain copy as well
 cp -r $RSENV_VAULT ~/vault-backup
 
 # Reset project

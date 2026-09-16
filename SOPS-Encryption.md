@@ -23,13 +23,15 @@ SOPS (Secrets OPerationS) encrypts file contents while preserving structure. rse
 
 rsenv uses content-addressed encryption to detect when plaintext files change after encryption:
 
-**Filename format:** `{name}.{hash}.enc` where hash is SHA-256 of plaintext content.
+**Filename format:** `{name}.{hash8}.enc`, where `hash8` is the first 4 bytes of the SHA-256 of the plaintext content, written as 8 lowercase hex characters.
 
 **Example:**
 ```
-config.env                    # Plaintext file
-config.env.a1b2c3d4e5f6.enc   # Encrypted (hash embedded in name)
+config.env                # Plaintext file
+config.env.a1b2c3d4.enc   # Encrypted (hash embedded in name)
 ```
+
+For *why* the hash lives in the filename rather than in a sidecar manifest, see [Backup and Recovery](Backup-and-Recovery#why-the-hash-is-part-of-the-filename).
 
 **Status categories:**
 | Status | Meaning |
@@ -97,7 +99,7 @@ rsenv uses **content-addressed filenames** for encrypted files. The hash of the 
 
 Examples:
   secrets.env           → secrets.env.a1b2c3d4.enc
-  config.envrc          → config.envrc.e5f6g7h8.enc
+  config.envrc          → config.envrc.e5f6a7b8.enc
   guarded/dot.env       → guarded/dot.env.b9c0d1e2.enc
 ```
 
@@ -112,8 +114,9 @@ This design prevents accidental data loss:
 ### Hash Specification
 
 - **Algorithm**: SHA-256 of plaintext content
-- **Length**: First 8 hex characters (32 bits)
-- **Collision resistance**: 4 billion combinations - sufficient for any vault
+- **Length**: first 4 bytes, as 8 lowercase hex characters (32 bits)
+- **Validation**: a name is only recognised as content-addressed if those 8 characters are all hex digits; anything else is treated as the legacy `{name}.enc` format
+- **Collision space**: 4 billion values. This is a change-detection identifier, not a security primitive — a collision would mean a stale `.enc` is reported as current, which is why the hash is never the sole integrity check.
 
 ## Commands
 
@@ -171,10 +174,11 @@ rsenv sops decrypt --dir /path/to/dir
 
 **What happens:**
 1. Finds files matching `file_extensions_dec` (default: `.enc`)
-2. Parses hash from filename: `file.env.{hash8}.enc`
+2. Parses the filename `file.env.{hash8}.enc` to derive the output name `file.env`
 3. Decrypts each: `file.env.{hash8}.enc` → `file.env`
-4. Verifies decrypted content matches the hash (integrity check)
-5. Encrypted files remain
+4. Encrypted files remain
+
+Integrity is enforced by SOPS's own MAC — a tampered ciphertext fails to decrypt. The filename hash is **not** re-checked on decrypt; it is only used to derive the output name. Run `rsenv sops status` afterwards to confirm the plaintext still matches the name it came from.
 
 ### Clean Plaintext
 
@@ -228,7 +232,7 @@ Pending encryption (1):
   envs/new-secrets.env
 
 Stale (1):
-  envs/local.env (current: e5f6g7h8, encrypted: a1b2c3d4)
+  envs/local.env (current: e5f6a7b8, encrypted: a1b2c3d4)
 
 Current (2):
   envs/prod.env.b9c0d1e2.enc
@@ -491,6 +495,15 @@ git commit --no-verify -m "Emergency fix"
 5. **Content-addressed filenames**: Hash in filename detects stale encryption
 6. **Pre-commit hook**: Blocks commits with unencrypted changes
 
+### What Is Not Protected
+
+Encryption covers file *contents*. It does not cover metadata, and two things are visible to anyone holding the vault repo:
+
+- **Filenames.** `envs/prod.env.a1b2c3d4.enc` announces that a `prod` environment exists. Names are not encrypted.
+- **The plaintext hash.** The 8 hex characters are a 32-bit fingerprint of the plaintext, so a guessed content can be confirmed offline — enough to answer "does this vault still hold the stock config?", not enough to reveal the content itself.
+
+This is the deliberate price of keyless staleness detection ([why](Backup-and-Recovery#why-the-hash-is-part-of-the-filename)). Treat a pushed vault remote as private even though its contents are encrypted.
+
 ### Typical Security Flow
 
 ```bash
@@ -594,6 +607,7 @@ rsenv hook remove --dir /path/to/repo
 
 ## Related
 
+- **[Backup and Recovery](Backup-and-Recovery)** - Vault repo setup, why the hash is in the filename, restoring earlier versions
 - **[Configuration](Configuration)** - Full rsenv configuration options
 - **[Vault Management](Vault-Management)** - Vault structure and guarding
 - **[Core Concepts](Core-Concepts)** - Security philosophy

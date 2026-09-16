@@ -307,14 +307,15 @@ rsenv guard add config/secrets.yaml
 
 ### Keep Vault Backed Up
 
-The vault contains your sensitive files. Back it up securely:
+The vault holds the only copy of your env hierarchies and guarded secrets, so it needs to be backed up. Do this with a git repository at `~/.rsenv` rather than by copying the directory — `rsenv vault commit` then encrypts and checkpoints in one step, and gives you version history:
 
 ```bash
-# Encrypt first
-rsenv sops encrypt
-
-# Then backup the vault directory
+rsenv swap out            # commit refuses while files are swapped in
+rsenv vault commit -a     # encrypts, then commits this project's vault dir
+rsenv vault commit -a --push
 ```
+
+rsenv does not create that repository for you. See **[Backup and Recovery](Backup-and-Recovery)** for the one-time setup, the recovery recipes, and what is deliberately *not* backed up.
 
 ### Use Relative Paths
 
