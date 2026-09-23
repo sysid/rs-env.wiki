@@ -408,8 +408,8 @@ file_names_dec = []
 Override config via environment:
 
 ```bash
-export RSENV_SOPS_GPG_KEY="fingerprint"
-export RSENV_SOPS_FILE_EXTENSIONS_ENC="env,yaml,json"
+export RSENV__SOPS__GPG_KEY="fingerprint"
+export RSENV__SOPS__FILE_EXTENSIONS_ENC="env,yaml,json"
 ```
 
 ## Parallel Processing

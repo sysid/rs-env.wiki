@@ -951,8 +951,8 @@ rsenv completion fish > ~/.config/fish/completions/rsenv.fish
 | Variable | Description |
 |----------|-------------|
 | `RSENV_VAULT` | Path to current project's vault (set by rsenv) |
-| `RSENV_BASE_DIR` | Override base directory |
-| `RSENV_EDITOR` | Override editor |
-| `RSENV_SOPS__GPG_KEY` | Override SOPS GPG key |
+| `RSENV__BASE_DIR` | Override base directory |
+| `RSENV__EDITOR` | Override editor |
+| `RSENV__SOPS__GPG_KEY` | Override SOPS GPG key |
 
 See [Configuration](Configuration) for all environment variables.

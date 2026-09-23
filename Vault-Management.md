@@ -251,7 +251,7 @@ base_dir = "~/my-rsenv"  # Vaults stored in base_dir/vaults
 Or via environment variable:
 
 ```bash
-export RSENV_BASE_DIR=~/my-rsenv
+export RSENV__BASE_DIR=~/my-rsenv
 ```
 
 ### Finding Your Vault

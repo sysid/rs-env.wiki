@@ -8,9 +8,9 @@ environment variables.
 Configuration is loaded in order (later overrides earlier):
 
 1. **Compiled defaults** - Built into rsenv
-2. **Global config (XDG compliant)** - `~/.config/rsenv/rsenv.toml`
+2. **Global config** - platform config dir, print it with `rsenv config path`
 3. **Local config** - `<vault>/.rsenv.toml`
-4. **Environment variables** - `RSENV_*` prefix (override)
+4. **Environment variables** - `RSENV__*` prefix, double underscore (override)
 
 ### Merge Behavior
 
@@ -41,9 +41,12 @@ rsenv config path
 
 ### Location
 
-| Type | Path (XDG) |
+The global path is platform-dependent - `rsenv config path` prints the one in use:
+
+| Type | Path |
 |------|------|
-| Global | `~/.config/rsenv/rsenv.toml` |
+| Global (Linux) | `~/.config/rsenv/rsenv.toml` |
+| Global (macOS) | `~/Library/Application Support/rsenv/rsenv.toml` |
 | Local | `<vault>/.rsenv.toml` |
 
 ### Full Example
@@ -100,7 +103,7 @@ file_names_dec = []
 | Setting | Default | Description |
 |---------|---------|-------------|
 | `base_dir` | `~/.rsenv` | Base directory (vaults stored in `base_dir/vaults`) |
-| `editor` | `$EDITOR` or `vim` | Editor for `rsenv env edit` |
+| `editor` | `$VISUAL`, else `$EDITOR`, else `vim` | Editor every command spawns (`env edit`, `env edit-leaf`, `env tree-edit`, `config edit`) |
 
 ### SOPS Settings
 
@@ -116,38 +119,40 @@ file_names_dec = []
 
 ## Environment Variables
 
-Override any setting via environment variables with `RSENV_` prefix:
+Override any setting via environment variables. The separator is a **double**
+underscore - both after the `RSENV` prefix and between nested keys. A single-underscore
+name such as `RSENV_EDITOR` is silently ignored.
 
 | Config Key | Environment Variable |
 |------------|---------------------|
-| `base_dir` | `RSENV_BASE_DIR` |
-| `editor` | `RSENV_EDITOR` |
-| `sops.gpg_key` | `RSENV_SOPS__GPG_KEY` |
-| `sops.age_key` | `RSENV_SOPS__AGE_KEY` |
-| `sops.file_extensions_enc` | `RSENV_SOPS__FILE_EXTENSIONS_ENC` |
-| `sops.file_names_enc` | `RSENV_SOPS__FILE_NAMES_ENC` |
-| `sops.encrypt_on_commit` | `RSENV_SOPS__ENCRYPT_ON_COMMIT` |
+| `base_dir` | `RSENV__BASE_DIR` |
+| `editor` | `RSENV__EDITOR` |
+| `sops.gpg_key` | `RSENV__SOPS__GPG_KEY` |
+| `sops.age_key` | `RSENV__SOPS__AGE_KEY` |
+| `sops.file_extensions_enc` | `RSENV__SOPS__FILE_EXTENSIONS_ENC` |
+| `sops.file_names_enc` | `RSENV__SOPS__FILE_NAMES_ENC` |
+| `sops.encrypt_on_commit` | `RSENV__SOPS__ENCRYPT_ON_COMMIT` |
 
 ### Array Values
 
 For arrays, use comma-separated values:
 
 ```bash
-export RSENV_SOPS_FILE_EXTENSIONS_ENC="env,yaml,json"
-export RSENV_SOPS_FILE_NAMES_ENC="dot_pypirc,dot_pgpass"
+export RSENV__SOPS__FILE_EXTENSIONS_ENC="env,yaml,json"
+export RSENV__SOPS__FILE_NAMES_ENC="dot_pypirc,dot_pgpass"
 ```
 
 ### Examples
 
 ```bash
 # Use custom base directory
-export RSENV_BASE_DIR=~/my-rsenv
+export RSENV__BASE_DIR=~/my-rsenv
 
 # Use different GPG key
-export RSENV_SOPS__GPG_KEY="ABC123..."
+export RSENV__SOPS__GPG_KEY="ABC123..."
 
 # Add to shell config for persistence
-echo 'export RSENV_BASE_DIR=~/my-rsenv' >> ~/.bashrc
+echo 'export RSENV__BASE_DIR=~/my-rsenv' >> ~/.bashrc
 ```
 
 ## Vault-Specific Config
@@ -218,7 +223,8 @@ rsenv config edit --global
 rsenv config edit
 ```
 
-Opens the configuration file in your configured editor (`$RSENV_EDITOR`, `$EDITOR`, or `vim`).
+Opens the configuration file in the `editor` setting - the config file's own value, else
+`$VISUAL`, else `$EDITOR`, else `vim`.
 
 If the config file doesn't exist, creates a template first. After editing vault-local config, automatically syncs gitignore patterns.
 
@@ -228,7 +234,7 @@ If no configuration exists, rsenv uses these defaults:
 
 ```toml
 base_dir = "~/.rsenv"  # Vaults stored in base_dir/vaults
-editor = "$EDITOR"  # Falls back to "vim"
+editor = "$VISUAL"  # Then $EDITOR, then "vim"
 
 [sops]
 gpg_key = ""  # Must be set for encryption
@@ -253,20 +259,24 @@ base_dir = "${XDG_DATA_HOME}/rsenv"
 
 ## XDG Compliance
 
-rsenv follows XDG Base Directory spec:
+rsenv follows the XDG Base Directory spec **on Linux**:
 
 | Purpose | Default Location |
 |---------|------------------|
-| Config | `~/.config/rsenv/rsenv.toml` |
+| Config (Linux) | `~/.config/rsenv/rsenv.toml` |
+| Config (macOS) | `~/Library/Application Support/rsenv/rsenv.toml` |
 | Base dir | `~/.rsenv` |
 | Vaults | `~/.rsenv/vaults` (computed as `base_dir/vaults`) |
 
-Set `XDG_CONFIG_HOME` to change config location:
+On Linux, `XDG_CONFIG_HOME` moves the config:
 
 ```bash
 export XDG_CONFIG_HOME=~/.myconfig
 # Config now at ~/.myconfig/rsenv/rsenv.toml
 ```
+
+On macOS it has no effect - the config stays under `Application Support`, which is what
+`rsenv config path` reports. `base_dir` is `~/.rsenv` on both platforms.
 
 ## Per-Vault Configuration
 
@@ -338,7 +348,7 @@ Environment variables **always replace** (no merge) because they represent expli
 
 ```bash
 # This REPLACES the entire array, not merges
-export RSENV_SOPS__FILE_EXTENSIONS_ENC="yaml,json"
+export RSENV__SOPS__FILE_EXTENSIONS_ENC="yaml,json"
 ```
 
 ### Why This Design?
@@ -369,7 +379,7 @@ rsenv config show
 
 ```bash
 # Verify export
-echo $RSENV_BASE_DIR
+echo $RSENV__BASE_DIR
 
 # Check if it's in the effective config
 rsenv config show | grep base_dir
