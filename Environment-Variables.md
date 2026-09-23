@@ -11,6 +11,15 @@ Environment files form **directed acyclic graphs (DAGs)** where:
 3. Child values override parent values
 4. Multiple parents are supported for complex setups
 
+Only `.env` files take part in the hierarchy. A `# rsenv:`-shaped line anywhere else -
+a comment in `dot.envrc`, a swapped-in document - is not a parent declaration and is
+ignored.
+
+The tree commands (`env tree`, `branches`, `leaves`, `tree-edit`) render a parent chain,
+so they need one parent per file. Point them at a directory with a multi-parent file and
+they name the files and their parents, so you can decide whether to reduce them or reach
+for `env build` / `env files`, which merge a DAG.
+
 ```
 base.env                    # Shared settings
    ├── local.env           # Local dev (inherits base)
