@@ -361,6 +361,27 @@ direnv reload
 cd .. && cd -
 ```
 
+### `RSENV_SWAPPED` shows the wrong state
+
+A swap bumps the mtime of the vault's `dot.envrc`, which makes direnv re-evaluate in every
+shell sitting in the project at its next prompt. If a shell disagrees with `rsenv swap
+status`:
+
+```bash
+# Did the bump land? The timestamp must be from the last swap, not older
+stat -f '%Sm' "$RSENV_VAULT/dot.envrc"    # BSD/macOS
+stat -c '%y'  "$RSENV_VAULT/dot.envrc"    # GNU
+
+# Does this shell actually watch it? Look for the .envrc entry
+direnv status
+```
+
+`rsenv swap` prints a warning when it cannot bump the file (read-only vault, foreign
+owner); the swap itself still succeeded, so `direnv reload` fixes the display. Shells that
+never reach a prompt — a long-running process, a script that already captured the
+environment — keep the old value by design: derive state with `rsenv swap status --silent`
+where correctness matters.
+
 ## Configuration Issues
 
 ### Config file not found

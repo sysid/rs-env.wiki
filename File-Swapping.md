@@ -404,19 +404,26 @@ tracks the removal and unexports it on the next evaluation.
 Line order does not matter for what gets exported - direnv publishes the final
 environment - but it does matter for anything *in the file* that reads the variable.
 
-The exported value is a snapshot from the last direnv evaluation, so re-trigger direnv
-after changing swap state (`rsenv swap in/out` no longer touches `dot.envrc`, which is the
-whole point - so nothing invalidates the cache by itself):
+The exported value is a snapshot from the last direnv evaluation. rsenv invalidates that
+snapshot itself: a swap that actually changes state bumps the **mtime**
+of the vault's `dot.envrc`, which direnv watches through the project's `.envrc` symlink.
+Every shell sitting in the project - not just the one that ran the command - re-evaluates
+at its next prompt and re-derives `RSENV_SWAPPED`. `rsenv swap out -g` therefore clears
+the marker everywhere, which is what makes it usable as a prompt indicator.
+
+Only the timestamp moves; the bytes never do. `direnv allow` is keyed on
+`sha256(path + content)` and SOPS staleness on content alone, so neither is disturbed.
 
 ```bash
 swapin() {
-    rsenv swap in thoughts
-    direnv allow      # refreshes the exported RSENV_SWAPPED
+    rsenv swap in thoughts    # direnv reloads by itself at the next prompt
 }
 ```
 
-Code *inside* `dot.envrc` that must be correct regardless - a guard in an interactive
-shell function, say - should re-derive at the point of use rather than trust the snapshot.
+A snapshot is still a snapshot: a shell that never reaches a prompt (a long-running
+process, a script that already captured the environment) keeps the old value. Code that
+must be correct regardless - a guard in an interactive shell function, say - should ask
+`rsenv swap status --silent` at the point of use rather than trust the exported variable.
 
 ### CI/CD Safety
 
@@ -443,6 +450,14 @@ on swap-in and removed it on swap-out. That was wrong on two counts:
 
 `scripts/migrate_swapped_marker.py` in the rs-env repo migrates existing vaults; run
 `rsenv sops encrypt --global` afterwards.
+
+The mtime bump described above is not a stored marker: a timestamp is metadata, so the
+content hash, the ciphertext and `direnv allow` all stay exactly as they were. It carries
+no state either - it only tells direnv "ask rsenv again".
+
+`scripts/fix_swap_guards.py` migrates shell *guards* in existing vaults from the exported
+variable to a live `rsenv swap status --silent` check; same dry-run-first workflow, and it
+also needs `rsenv sops encrypt --global` afterwards.
 
 ## Dotfile Handling
 
