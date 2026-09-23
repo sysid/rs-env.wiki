@@ -182,6 +182,11 @@ Edit entire environment hierarchies in your vim editor:
 rsenv env tree-edit <directory>
 ```
 
+The editor is `editor` from the config (`rsenv config path`), which defaults to
+`$EDITOR`. It must be vim-family: the grid layout is a generated vimscript sourced with
+`-S`, and `env edit-leaf` likewise opens its files with `-O`. Anything else is refused
+with a message rather than handed a flag it would read as a filename.
+
 <a href="https://asciinema.org/a/605950?autoplay=1&speed=1.5" target="_blank"><img src="https://asciinema.org/a/605950.svg" /></a>
 
 #### What It Does

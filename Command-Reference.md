@@ -337,7 +337,7 @@ rsenv env edit [DIR]
 
 ### env edit-leaf
 
-Edit a leaf file and all its parents.
+Edit a leaf file and all its parents, in a vertical split (`-O`).
 
 ```bash
 rsenv env edit-leaf <FILE>
@@ -345,11 +345,14 @@ rsenv env edit-leaf <FILE>
 
 ### env tree-edit
 
-Edit all environment hierarchies side-by-side.
+Edit all environment hierarchies side-by-side, arranged by a generated vimscript (`-S`).
 
 ```bash
 rsenv env tree-edit [DIR]
 ```
+
+Both use the `editor` setting (`rsenv config path`, default `$EDITOR`) and require a
+vim-family editor, since they drive it with vim's own flags.
 
 ### env leaves
 
