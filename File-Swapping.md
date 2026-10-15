@@ -156,15 +156,22 @@ Remove files from swap management entirely:
 rsenv swap delete config/application.yml
 ```
 
-This removes from the vault:
-1. The override file (`vault/swap/config/application.yml`)
-2. Any backup file (`config.yml.rsenv_original`)
+Afterwards the entry is gone from the vault and the project is in its swapped-out
+state:
 
-Project files are **not** touched.
+- **Swapped out**: removes the override (`vault/swap/config/application.yml`), its
+  ciphertexts (`application.yml.<hash>.enc`) and any stale backup. The project file
+  is not touched.
+- **Swapped in on this host**: discards the swapped-in content and restores the
+  original from `application.yml.rsenv_original`. No need to swap out first.
+- **Swapped in on another host**: refused; swap it out on that host.
+- **Unknown path**: refused with exit code 66, so a typo is never reported as success.
 
-**Safety**: Refuses to delete if the file is currently swapped in. Swap out first.
+The command shows what it will delete and asks `[y/N]` (`-y` skips the prompt). Edits
+made since swap-in are flagged, because they never reached the vault.
 
-**All-or-nothing**: If any file fails validation, no files are deleted.
+**All-or-nothing**: if any path is refused, nothing is deleted and every refused path
+is listed.
 
 ## Inspecting Changes
 

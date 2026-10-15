@@ -53,12 +53,13 @@ Some commands require an initialized vault (`rsenv vault init`), while others wo
 | `guard add` | Guard a file (move to vault) |
 | `guard list` | List guarded files |
 | `guard restore` | Restore guarded file |
+| `guard delete` | Delete guarded file for good (vault copy + link) |
 | `swap init` | Initialize file for swapping |
 | `swap in` | Swap files in |
 | `swap out` | Swap files out |
 | `swap diff` | Show changes since swap-in (patch by default) |
 | `vault commit` | Commit this project's vault data (must be swapped out) |
-| `swap delete` | Delete swap configuration |
+| `swap delete` | Remove entries from the vault (project returns to swapped-out state) |
 | `sops encrypt` | Encrypt vault files (without --global) |
 | `sops decrypt` | Decrypt vault files (without --global) |
 | `sops clean` | Clean plaintext files (without --global) |
@@ -480,6 +481,29 @@ rsenv guard restore <FILE>
 |----------|-------------|
 | `FILE` | File to restore |
 
+### guard delete
+
+Delete guarded files for good: the vault copy, its ciphertexts (`<name>.<hash>.enc`)
+and the project symlink. The vault holds the only copy, so this is recoverable only
+from committed vault history. Use `guard restore` to keep the file instead.
+
+```bash
+rsenv guard delete [-y] <FILES>...
+```
+
+| Argument | Description |
+|----------|-------------|
+| `FILES` | Project paths of guarded files (dotfiles matched automatically) |
+| `-y, --yes` | Do not ask for confirmation |
+
+Works even when the project link was removed or dangles (after `sops clean`), because
+the vault path is derived from the project path. Refuses to touch a project path that
+is not the guard link (a regular file or a foreign symlink).
+
+**Exit codes**: `66` if any path is not guarded, `77` if refused for safety, `0` on
+success or when the prompt is declined. All-or-nothing: on refusal nothing is deleted
+and every offending path is listed.
+
 ## swap
 
 Swap files in/out between project and vault.
@@ -641,17 +665,31 @@ rsenv swap diff --silent thoughts/concepts.md; echo $?
 
 ### swap delete
 
-Delete swap files from vault (remove override + backup).
+Remove entries from the vault. Afterwards the entry is no longer swap-managed and the
+project is in its swapped-out state.
 
 ```bash
-rsenv swap delete <FILES>...
+rsenv swap delete [-y] <FILES>...
 ```
 
 | Argument | Description |
 |----------|-------------|
-| `FILES` | Files to delete from swap management |
+| `FILES` | Project paths, as passed to `swap in`/`out` (dotfiles matched automatically) |
+| `-y, --yes` | Do not ask for confirmation |
 
-**Safety**: Refuses if any file is currently swapped in. All-or-nothing validation prevents partial deletions.
+| State of the entry | Vault loses | Project ends as |
+|--------------------|-------------|-----------------|
+| swapped out | override, ciphertexts, stale backup | untouched |
+| swapped in (this host) | sentinel, ciphertexts; backup moves back | original restored |
+| swapped in (other host) | refused | untouched |
+| not managed | refused | untouched |
+
+Before deleting, the command lists what it will remove and asks `[y/N]`. Edits made
+since swap-in are flagged, because they never reached the vault and are lost.
+
+**Exit codes**: `66` if any path is not swap-managed, `77` if refused for safety (other
+host), `0` on success or when the prompt is declined. All-or-nothing: on refusal
+nothing is deleted and every offending path is listed.
 
 ## sops
 

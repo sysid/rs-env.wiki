@@ -208,6 +208,10 @@ Every rsenv operation is reversible:
 
 You can always return to your original project state.
 
+The exception is deliberate: `rsenv swap delete` and `rsenv guard delete` remove data
+from the vault for good (recoverable only from committed vault history), so both
+list what they will remove and ask first.
+
 ## Next Steps
 
 - **[Quick Start](Quick-Start)** - Get productive in 5 minutes
