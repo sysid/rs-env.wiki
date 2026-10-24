@@ -721,6 +721,11 @@ rsenv sops encrypt [OPTIONS] [FILE]
 | `-g, --global` | Encrypt all vaults |
 | `--vault-base <PATH>` | Override vaults directory (requires --global) |
 
+With `--dir`, if `PATH/.gitignore` already has an rsenv-managed section, it is synced with the
+global patterns **before** encrypting, so a newly configured secret is gitignored even if its
+encryption fails. Without such a section the directory's `.gitignore` is never touched; opt in
+once with `rsenv sops gitignore-sync --dir PATH`.
+
 **Examples:**
 ```bash
 # Single file
@@ -807,6 +812,7 @@ rsenv sops gitignore-sync [OPTIONS]
 |--------|-------------|
 | `-y, --yes` | Skip confirmation prompt |
 | `--global` | Sync global gitignore only |
+| `-d, --dir <PATH>` | Sync `PATH/.gitignore` with **all** global patterns (a repo outside the base dir; conflicts with `--global`) |
 
 Without options: syncs per-vault gitignore only (requires vault).
 
@@ -821,6 +827,7 @@ rsenv sops gitignore-status [OPTIONS]
 | Option | Description |
 |--------|-------------|
 | `--global` | Show global gitignore status only |
+| `-d, --dir <PATH>` | Show status of `PATH/.gitignore` against all global patterns |
 
 Without options: shows per-vault gitignore status only (requires vault).
 
@@ -835,6 +842,7 @@ rsenv sops gitignore-clean [OPTIONS]
 | Option | Description |
 |--------|-------------|
 | `--global` | Clean global gitignore only |
+| `-d, --dir <PATH>` | Clean `PATH/.gitignore` |
 
 Without options: cleans per-vault gitignore only (requires vault).
 
@@ -856,6 +864,11 @@ rsenv hook install [OPTIONS]
 | `-f, --force` | Force overwrite if hook exists |
 
 **Default location:** `base_dir` (typically `~/.rsenv`).
+
+**What the hook checks:** installed in `base_dir`, it runs `rsenv sops status --global --check`
+(all vaults). Installed in any other repo with `--dir`, it runs
+`rsenv sops status --dir "$(git rev-parse --show-toplevel)" --check`, i.e. the repo being
+committed.
 
 ### hook remove
 

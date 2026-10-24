@@ -343,6 +343,9 @@ rsenv sops gitignore-sync
 # Sync patterns to global gitignore only
 rsenv sops gitignore-sync --global
 
+# Sync ALL global patterns into a repo outside the base dir (e.g. a secrets store)
+rsenv sops gitignore-sync --dir /path/to/store
+
 # Remove rsenv section from vault's .gitignore
 rsenv sops gitignore-clean
 
@@ -355,6 +358,19 @@ rsenv sops gitignore-clean --global
 - `-y, --yes`: Skip confirmation prompt (gitignore-sync only)
 
 **Note:** Without `--global`, these commands only affect the current vault's gitignore. To sync both vault and global, run the command twice (with and without `--global`).
+
+### A repository outside the base dir (`--dir`)
+
+A directory that is its own git repo (for example a secrets store) is not below
+`~/.rsenv`, so neither tier covers it. `--dir` therefore writes **all** global patterns into
+`PATH/.gitignore` (env vars are ignored, as for the global tier, so the committed file does
+not depend on your shell). Hand-written rules and other tools' sections in that file are kept.
+
+```bash
+rsenv sops gitignore-sync --dir ~/secrets   # opt in once
+rsenv sops encrypt --dir ~/secrets          # from now on also keeps .gitignore current
+rsenv hook install --dir ~/secrets          # block commits with stale/unencrypted files
+```
 
 ### How the two gitignores combine
 
@@ -633,7 +649,9 @@ rsenv hook install --force
 
 ### How It Works
 
-The hook runs `rsenv sops status --global --check` before each commit:
+The hook runs `rsenv sops status --global --check` before each commit (installed in `base_dir`).
+Installed in another repo with `--dir`, it checks that repo instead:
+`rsenv sops status --dir "$(git rev-parse --show-toplevel)" --check`.
 - **Exit 0**: All files encrypted and current → commit allowed
 - **Exit 1**: Files need encryption (pending or stale) → commit blocked
 
