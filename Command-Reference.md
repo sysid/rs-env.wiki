@@ -750,6 +750,11 @@ rsenv sops decrypt [OPTIONS] [FILE]
 | `-d, --dir <PATH>` | Directory to decrypt |
 | `-g, --global` | Decrypt all vaults |
 | `--vault-base <PATH>` | Override vaults directory (requires --global) |
+| `--force` | Overwrite existing plaintext that differs from its ciphertext |
+
+An existing plaintext is only overwritten when its hash matches the ciphertext name (then
+nothing changes) or with `--force`. A directory run continues past every file and lists the
+kept and failed files at the end; it exits 70 if sops failed on any file.
 
 ### sops clean
 

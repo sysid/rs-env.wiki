@@ -172,11 +172,29 @@ rsenv sops decrypt --dir /path/to/dir
 **Arguments:**
 - `FILE`: Single file to decrypt (optional)
 
+**Options:**
+- `--force`: Overwrite an existing plaintext that differs from its ciphertext
+
 **What happens:**
 1. Finds files matching `file_extensions_dec` (default: `.enc`)
 2. Parses the filename `file.env.{hash8}.enc` to derive the output name `file.env`
-3. Decrypts each: `file.env.{hash8}.enc` → `file.env`
+3. For each ciphertext:
+   - plaintext missing → decrypted: `file.env.{hash8}.enc` → `file.env`
+   - plaintext exists and its hash equals `{hash8}` → left untouched (already identical)
+   - plaintext exists and differs → **not decrypted**: it may hold edits made since the
+     last encrypt, which decrypting would silently revert. The same applies to an
+     old-format `file.env.enc`, which has no hash to compare. `--force` overwrites.
 4. Encrypted files remain
+
+A directory run never stops at one file. At the end it lists the files it did not decrypt,
+then the files sops failed on (with sops' message):
+
+| Result | Exit code |
+|--------|-----------|
+| everything decrypted, identical, or kept | 0 |
+| at least one sops failure | 70 |
+
+A single `FILE` whose plaintext differs is refused with an error (use `--force`).
 
 Integrity is enforced by SOPS's own MAC — a tampered ciphertext fails to decrypt. The filename hash is **not** re-checked on decrypt; it is only used to derive the output name. Run `rsenv sops status` afterwards to confirm the plaintext still matches the name it came from.
 
