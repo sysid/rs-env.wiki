@@ -131,16 +131,22 @@ name such as `RSENV_EDITOR` is silently ignored.
 | `sops.age_key` | `RSENV__SOPS__AGE_KEY` |
 | `sops.file_extensions_enc` | `RSENV__SOPS__FILE_EXTENSIONS_ENC` |
 | `sops.file_names_enc` | `RSENV__SOPS__FILE_NAMES_ENC` |
+| `sops.file_extensions_dec` | `RSENV__SOPS__FILE_EXTENSIONS_DEC` |
+| `sops.file_names_dec` | `RSENV__SOPS__FILE_NAMES_DEC` |
 | `sops.encrypt_on_commit` | `RSENV__SOPS__ENCRYPT_ON_COMMIT` |
 
 ### Array Values
 
-For arrays, use comma-separated values:
+For arrays, use comma-separated values. Whitespace around items is ignored, and an
+empty value clears the list:
 
 ```bash
 export RSENV__SOPS__FILE_EXTENSIONS_ENC="env,yaml,json"
 export RSENV__SOPS__FILE_NAMES_ENC="dot_pypirc,dot_pgpass"
+export RSENV__SOPS__FILE_NAMES_ENC=""   # no exact-name patterns
 ```
+
+The env value replaces the configured list; it is not merged with it.
 
 ### Examples
 
