@@ -338,6 +338,41 @@ rsenv sops gitignore-clean --global
 
 **Note:** Without `--global`, these commands only affect the current vault's gitignore. To sync both vault and global, run the command twice (with and without `--global`).
 
+### How the two gitignores combine
+
+| File | Holds | Written from |
+|------|-------|--------------|
+| `~/.rsenv/.gitignore` | global patterns | global config |
+| `<vault>/.gitignore` | only the vault's own additions and removals | the vault's `.rsenv.toml` (no file without one) |
+
+Vaults live inside the `~/.rsenv` git repo, so git applies both files: the effective ignore
+set of a vault is the global file plus the vault file. The vault file never repeats global
+patterns, so a change to the global config never makes vault files stale.
+
+A removal in the vault config (`!env`) becomes a git un-ignore line (`!*.env`) in the vault
+`.gitignore`. Leaving the pattern out would not be enough, because the global file still
+ignores it.
+
+```toml
+# <vault>/.rsenv.toml
+[sops]
+file_extensions_enc = ["yaml", "!env"]
+file_names_enc = ["secrets.txt"]
+```
+
+```gitignore
+# <vault>/.gitignore (managed section)
+!*.env
+*.yaml
+secrets.txt
+```
+
+To see which rule decides for a file, ask git:
+
+```bash
+git -C ~/.rsenv check-ignore -v vaults/myproject-abc123/app.env
+```
+
 ## File Format Handling
 
 SOPS auto-detects file formats:

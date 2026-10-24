@@ -286,16 +286,18 @@ On macOS it has no effect - the config stays under `Application Support`, which 
 
 ## Per-Vault Configuration
 
-Vaults can contain a local `rsenv.toml`:
+Vaults can contain a local `.rsenv.toml`:
 
 ```
 ~/.rsenv/vaults/myproject-abc123/
-├── rsenv.toml     # Vault-specific overrides
+├── .rsenv.toml    # Vault-specific overrides
 ├── dot.envrc
 └── envs/
 ```
 
-This is loaded when operating within that vault.
+This is loaded when operating within that vault, i.e. from a project whose `.envrc`
+links into it. A `.rsenv.toml` anywhere else (for example in a plain working
+directory) is never read, so results never depend on the directory rsenv runs from.
 
 ## Array Merge Semantics
 
