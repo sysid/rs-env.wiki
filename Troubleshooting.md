@@ -323,6 +323,40 @@ sops --decrypt --verbose file.enc 2>&1 | grep key
 gpg --list-secret-keys | grep FINGERPRINT
 ```
 
+### Decrypt lists files as "not decrypted"
+
+The plaintext already exists and differs from the ciphertext, so decrypting would revert
+edits made since the last encrypt (a legacy `name.enc` always counts as differing).
+
+```bash
+rsenv sops status            # stale = the plaintext is newer: encrypt instead
+rsenv sops encrypt
+rsenv sops decrypt --force   # only if the ciphertext should win
+```
+
+### Decrypt fails with "no binary data found in tree"
+
+The ciphertext was not written in SOPS' binary format, which rsenv always uses
+([why](SOPS-Encryption#file-format-handling)): it comes from confguard or an older rsenv,
+which let SOPS pick dotenv/json from the file name. Decrypt it once with the matching
+format, delete the old `.enc`, and re-encrypt:
+
+```bash
+sops -d --input-type json --output-type json --output X.json X.json.enc   # or dotenv
+rm X.json.enc
+rsenv sops encrypt
+```
+
+### Plaintext shows up in `git status`
+
+The `.gitignore` is out of sync with the encryption patterns:
+
+```bash
+rsenv sops gitignore-status            # vault; add --global or --dir PATH
+rsenv sops gitignore-sync              # likewise
+git check-ignore -v path/to/file       # which rule decides
+```
+
 ## direnv Issues
 
 ### "direnv: error .envrc"

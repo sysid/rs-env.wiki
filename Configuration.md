@@ -20,9 +20,7 @@ Configuration is loaded in order (later overrides earlier):
 | Global → Local/Vault | **UNION** with negation support | Replace if specified |
 | Any → Env vars | **REPLACE** (explicit override) | Replace |
 
-**Rationale**: Compiled defaults are just examples. Global config defines the real baseline for your user/organization. Vault config adds project-specific patterns on top.
-
-See [Array Merge Semantics](#array-merge-semantics) for details.
+See [Array Merge Semantics](#array-merge-semantics) for details and the rationale.
 
 ## Quick Setup
 
@@ -41,13 +39,8 @@ rsenv config path
 
 ### Location
 
-The global path is platform-dependent - `rsenv config path` prints the one in use:
-
-| Type | Path |
-|------|------|
-| Global (Linux) | `~/.config/rsenv/rsenv.toml` |
-| Global (macOS) | `~/Library/Application Support/rsenv/rsenv.toml` |
-| Local | `<vault>/.rsenv.toml` |
+Global: platform-dependent (see [XDG Compliance](#xdg-compliance)); `rsenv config path`
+prints the one in use. Local: `<vault>/.rsenv.toml`.
 
 ### Full Example
 
@@ -97,6 +90,8 @@ file_names_dec = []
 ```
 
 ## Configuration Options
+
+Without any config file, the defaults below apply.
 
 ### Core Settings
 
@@ -163,17 +158,27 @@ echo 'export RSENV__BASE_DIR=~/my-rsenv' >> ~/.bashrc
 
 ## Vault-Specific Config
 
-Create `.rsenv.toml` in your vault directory to override global settings:
+A vault can hold a local `.rsenv.toml`:
+
+```
+~/.rsenv/vaults/myproject-abc123/
+├── .rsenv.toml    # Vault-specific overrides
+├── dot.envrc
+└── envs/
+```
 
 ```toml
-# ~/.rsenv/vaults/myproject-abc123/.rsenv.toml
-
-# This vault uses a specific GPG key
 [sops]
 gpg_key = "VAULT_SPECIFIC_KEY"
 ```
 
-Vault config merges with global config using union semantics for arrays. See [Array Merge Semantics](#array-merge-semantics) below.
+It is loaded when operating within that vault, i.e. from a project whose `.envrc` links
+into it. A `.rsenv.toml` anywhere else (for example in a plain working directory) is never
+read, so results never depend on the directory rsenv runs from.
+
+Arrays merge with the global config by union ([Array Merge Semantics](#array-merge-semantics)).
+The vault's own SOPS patterns also go into `<vault>/.gitignore`:
+[SOPS Encryption](SOPS-Encryption#gitignore-management).
 
 ## Commands
 
@@ -232,24 +237,8 @@ rsenv config edit
 Opens the configuration file in the `editor` setting - the config file's own value, else
 `$VISUAL`, else `$EDITOR`, else `vim`.
 
-If the config file doesn't exist, creates a template first. After editing vault-local config, automatically syncs gitignore patterns.
-
-## Defaults
-
-If no configuration exists, rsenv uses these defaults:
-
-```toml
-base_dir = "~/.rsenv"  # Vaults stored in base_dir/vaults
-editor = "$VISUAL"  # Then $EDITOR, then "vim"
-
-[sops]
-gpg_key = ""  # Must be set for encryption
-age_key = ""
-file_extensions_enc = ["env", "envrc"]
-file_names_enc = []
-file_extensions_dec = ["enc"]
-file_names_dec = []
-```
+If the config file doesn't exist, creates a template first. After saving, the `.gitignore`
+of the edited scope (global or vault) is synced.
 
 ## Path Expansion
 
@@ -284,31 +273,9 @@ export XDG_CONFIG_HOME=~/.myconfig
 On macOS it has no effect - the config stays under `Application Support`, which is what
 `rsenv config path` reports. `base_dir` is `~/.rsenv` on both platforms.
 
-## Per-Vault Configuration
-
-Vaults can contain a local `.rsenv.toml`:
-
-```
-~/.rsenv/vaults/myproject-abc123/
-├── .rsenv.toml    # Vault-specific overrides
-├── dot.envrc
-└── envs/
-```
-
-This is loaded when operating within that vault, i.e. from a project whose `.envrc`
-links into it. A `.rsenv.toml` anywhere else (for example in a plain working
-directory) is never read, so results never depend on the directory rsenv runs from.
-
 ## Array Merge Semantics
 
-Arrays use different merge behavior depending on the layer:
-
-| Transition | Behavior | Example |
-|-----------|----------|---------|
-| Defaults → Global | **REPLACE** | Global `["yaml"]` replaces defaults `["env", "envrc"]` |
-| Global → Vault | **UNION** | Vault `["json"]` + Global `["yaml"]` = `["json", "yaml"]` |
-
-**Why?** Compiled defaults are just examples. Your global config defines the real baseline. Vault config adds project-specific patterns on top.
+Arrays merge differently per layer (table: [Merge Behavior](#merge-behavior)).
 
 ### How Vault → Global Union Works
 
@@ -348,15 +315,6 @@ To completely replace inherited arrays, negate all inherited values:
 [sops]
 file_extensions_enc = ["!env", "!envrc", "yaml", "json"]
 # Result: ["json", "yaml"]
-```
-
-### Environment Variables Replace
-
-Environment variables **always replace** (no merge) because they represent explicit user overrides:
-
-```bash
-# This REPLACES the entire array, not merges
-export RSENV__SOPS__FILE_EXTENSIONS_ENC="yaml,json"
 ```
 
 ### Why This Design?

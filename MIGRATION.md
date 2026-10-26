@@ -226,6 +226,41 @@ cargo uninstall rs-env
 rsenv --version
 ```
 
+## Migrating from confguard
+
+rsenv covers what confguard did. The SOPS keys keep their names and meaning
+(`file_extensions_enc`, `file_names_enc`, `file_extensions_dec`, `file_names_dec`,
+`gpg_key`), but they live in the rsenv config instead of a `confguard.toml` next to the data.
+
+| confguard | rsenv |
+|-----------|-------|
+| `guard` / `unguard` / `guard-one` / `relink` | `vault init` / `vault reset` / `guard add` / `vault reconnect` |
+| `replace-link` | `guard restore` (guarded files only) |
+| `init` / `show` / `info` | `env init` / `info` / `config show` |
+| `sops-init` | `config init --global` |
+| `sops-enc` (also rewrites `.gitignore`) | `sops encrypt --dir PATH` (syncs `.gitignore` once opted in) |
+| `sops-dec` | `sops decrypt --dir PATH` |
+| `sops-clean` | `sops clean --dir PATH` (keeps plaintext that is newer than its ciphertext) |
+| `fix-run-config` | none |
+
+For a SOPS directory outside the rsenv base dir (one that `CONFGUARD_BASE_DIR` pointed at):
+
+1. Move the patterns from its `confguard.toml` into the global config (`rsenv config edit --global`).
+2. `rsenv sops gitignore-sync --dir PATH`, then delete confguard's own sections from
+   `PATH/.gitignore`. Check with `git -C PATH status --porcelain --untracked-files=all`
+   that no plaintext is listed.
+3. Make sure every plaintext is on disk. rsenv cannot decrypt confguard's ciphertexts:
+   confguard let SOPS pick the format from the file name (dotenv for `.env`, json for
+   `.json`), while rsenv always uses the binary format
+   ([why](SOPS-Encryption#file-format-handling)). Decrypt a missing plaintext with
+   `sops -d --input-type json --output-type json --output X X.enc` (likewise `dotenv`;
+   other names need `binary`).
+4. Delete the old ciphertexts (`find PATH -name '*.enc' -delete`), then
+   `rsenv sops encrypt --dir PATH`. Each `X.enc` becomes `X.<hash8>.enc`, so anything
+   referring to a ciphertext by its exact name must be updated.
+5. `rsenv sops status --dir PATH --check` exits 0; commit the renamed files.
+6. `rsenv hook install --dir PATH`.
+
 ## See Also
 
 - [Quick Start](Quick-Start) - Get started with v2

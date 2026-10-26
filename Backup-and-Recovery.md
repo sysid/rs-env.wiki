@@ -167,18 +167,20 @@ Each hit is one saved version, newest first.
 ```bash
 cd ~/.rsenv
 git show <sha>:vaults/myproject-abc123/envs/local.env.a1b2c3d4.enc > /tmp/old.enc
-sops -d --input-type dotenv --output-type dotenv /tmp/old.enc
+sops -d --input-type binary --output-type binary /tmp/old.enc
 ```
 
-The `--input-type dotenv` flags are required for `.env` files — rsenv passes them on every
-encrypt and decrypt of an `.env`, and SOPS will misparse the file without them. Other file
-types need no flags.
+The binary flags are required for every file: rsenv passes them on every encrypt and
+decrypt, and SOPS would otherwise infer the format from the `.enc` suffix or the file name.
+Ciphertexts written before rsenv switched to the binary store used SOPS' suffix-based
+format (dotenv for `.env`, json for `.json`); decrypt those with the matching
+`--input-type`/`--output-type`.
 
 To adopt the old version, write it into place and re-encrypt so the filename hash matches
 again:
 
 ```bash
-sops -d --input-type dotenv --output-type dotenv /tmp/old.enc \
+sops -d --input-type binary --output-type binary /tmp/old.enc \
      > ~/.rsenv/vaults/myproject-abc123/envs/local.env
 rsenv sops encrypt
 rsenv sops status        # should report local.env as current

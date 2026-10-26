@@ -65,9 +65,6 @@
   - [Vault Location](Vault-Management#vault-location)
   - [Working with Multiple Projects](Vault-Management#working-with-multiple-projects)
   - [Best Practices](Vault-Management#best-practices)
-  - [Environment Hierarchy](Vault-Management#environment-hierarchy)
-  - [Guarded Files](Vault-Management#guarded-files)
-  - [Encryption](Vault-Management#encryption)
   - [Troubleshooting](Vault-Management#troubleshooting)
   - [Related](Vault-Management#related)
   </details>
@@ -90,18 +87,15 @@
 - <details><summary><a href="SOPS-Encryption">SOPS Encryption</a></summary>
 
   - [Overview](SOPS-Encryption#overview)
-  - [Hash-Based Staleness Detection](SOPS-Encryption#hash-based-staleness-detection)
+  - [Content-Addressed Encryption](SOPS-Encryption#content-addressed-encryption)
   - [Setup](SOPS-Encryption#setup)
   - [Commands](SOPS-Encryption#commands)
   - [Workflow](SOPS-Encryption#workflow)
   - [.gitignore Management](SOPS-Encryption#gitignore-management)
   - [File Format Handling](SOPS-Encryption#file-format-handling)
-  - [Configuration Reference](SOPS-Encryption#configuration-reference)
-  - [Parallel Processing](SOPS-Encryption#parallel-processing)
-  - [Age Backend (Alternative to GPG)](SOPS-Encryption#age-backend-alternative-to-gpg)
+  - [Pre-commit Hook](SOPS-Encryption#pre-commit-hook)
   - [Security Model](SOPS-Encryption#security-model)
   - [Troubleshooting](SOPS-Encryption#troubleshooting)
-  - [Pre-commit Hook](SOPS-Encryption#pre-commit-hook)
   - [Related](SOPS-Encryption#related)
   </details>
 - <details><summary><a href="Backup-and-Recovery">Backup and Recovery</a></summary>
@@ -144,10 +138,9 @@
   - [Environment Variables](Configuration#environment-variables)
   - [Vault-Specific Config](Configuration#vault-specific-config)
   - [Commands](Configuration#commands)
-  - [Defaults](Configuration#defaults)
   - [Path Expansion](Configuration#path-expansion)
   - [XDG Compliance](Configuration#xdg-compliance)
-  - [Per-Vault Configuration](Configuration#per-vault-configuration)
+  - [Array Merge Semantics](Configuration#array-merge-semantics)
   - [Troubleshooting](Configuration#troubleshooting)
   - [Related](Configuration#related)
   </details>

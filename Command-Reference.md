@@ -34,7 +34,7 @@ Some commands require an initialized vault (`rsenv vault init`), while others wo
 | `env unlink` | Remove parent link |
 | `env init` | Recreate the default env files (existing files swept to `<name>.bkp.<ext>`) |
 | `env leaves` | List leaf files |
-| `env branches` | Show all branches |
+| `env branches` | List the root env file of each tree |
 | `env edit` | Edit environment file |
 | `env edit-leaf` | Edit leaf and parents |
 | `env tree-edit` | Side-by-side editing |
@@ -227,9 +227,9 @@ If no `gpg_key` or `age_key` is configured and something needs encrypting, the c
 with that error rather than committing stale ciphertext. Nothing is staged.
 
 **Safety**: refuses to commit anything under `envs/` or `guarded/` that is not `.enc`, and
-likewise a plaintext `dot.envrc`. The vault `.gitignore` covers `envs/` globally, but
-`guarded/` relies on per-file entries written by `guard add` — a stale entry would otherwise
-leak plaintext into a pushed repo. Nothing is committed when this fires.
+likewise a plaintext `dot.envrc`. The rsenv-managed `.gitignore` files ignore only names matching
+the encryption patterns, and `guard add` writes no ignore entry, so a guarded file with any other
+name is visible to `git add` — this check keeps its plaintext out of a pushed repo. Nothing is committed when this fires.
 
 **Examples:**
 ```bash
@@ -322,7 +322,8 @@ rsenv env tree [DIR]
 
 ### env branches
 
-Show all branches (linear representation).
+List the root env file of each tree under DIR (scans recursively; every file may have at most
+one parent).
 
 ```bash
 rsenv env branches [DIR]
@@ -330,7 +331,7 @@ rsenv env branches [DIR]
 
 ### env edit
 
-Edit an environment file (FZF select).
+Pick an env file directly in DIR (built-in fuzzy picker) and open it in the editor.
 
 ```bash
 rsenv env edit [DIR]
@@ -702,6 +703,7 @@ SOPS encryption/decryption.
 | File | `sops encrypt <file>` | Encrypt/decrypt single file |
 | Vault | `sops encrypt` | All matching files in current vault |
 | Global | `sops encrypt --global` | All vaults under base_dir/vaults |
+| Directory | `sops encrypt --dir PATH` | Any directory, e.g. a repo outside the base dir |
 
 ### sops encrypt
 
@@ -763,7 +765,8 @@ kept and failed files at the end; it exits 70 if sops failed on any file.
 
 ### sops clean
 
-Delete plaintext files matching encryption patterns.
+Delete plaintext files that have a current ciphertext (same hash). A plaintext edited since
+the last encrypt is never deleted.
 
 ```bash
 rsenv sops clean [OPTIONS]
@@ -794,15 +797,18 @@ rsenv sops status [OPTIONS]
 
 Without options: shows status for project's vault only.
 
-**Status categories:**
-- `pending_encrypt`: Plaintext without encrypted version
-- `stale`: Encrypted exists but hash differs (modified since encryption)
-- `current`: Encrypted with matching hash (up-to-date)
-- `orphaned`: Encrypted without plaintext
+Status categories: [SOPS Encryption](SOPS-Encryption#content-addressed-encryption).
 
 ### sops gitignore-sync
 
-Sync .gitignore with configured encryption patterns.
+Write the encryption patterns into the rsenv-managed block of one of the three rsenv `.gitignore`
+files. None of them is git's own global ignore file (`core.excludesFile`).
+
+| Target | File | Patterns |
+|--------|------|----------|
+| default | **vault .gitignore**, `<vault>/.gitignore` | the vault config's own items (`!x` → git un-ignore); needs `<vault>/.rsenv.toml` |
+| `--global` | **base-dir .gitignore**, `<base_dir>/.gitignore` | global config; covers every vault |
+| `--dir DIR` | **directory .gitignore**, `DIR/.gitignore` | all global patterns, for a repo outside the base dir |
 
 ```bash
 rsenv sops gitignore-sync [OPTIONS]
@@ -811,14 +817,15 @@ rsenv sops gitignore-sync [OPTIONS]
 | Option | Description |
 |--------|-------------|
 | `-y, --yes` | Skip confirmation prompt |
-| `--global` | Sync global gitignore only |
+| `--global` | Sync the base-dir .gitignore, `<base_dir>/.gitignore` |
 | `-d, --dir <PATH>` | Sync `PATH/.gitignore` with **all** global patterns (a repo outside the base dir; conflicts with `--global`) |
 
-Without options: syncs per-vault gitignore only (requires vault).
+Without options: syncs the vault .gitignore only (requires vault).
 
 ### sops gitignore-status
 
-Show gitignore sync status.
+Show whether a `.gitignore`'s rsenv-managed block matches the config. Same targets as
+`gitignore-sync`.
 
 ```bash
 rsenv sops gitignore-status [OPTIONS]
@@ -826,14 +833,15 @@ rsenv sops gitignore-status [OPTIONS]
 
 | Option | Description |
 |--------|-------------|
-| `--global` | Show global gitignore status only |
+| `--global` | Check the base-dir .gitignore, `<base_dir>/.gitignore` |
 | `-d, --dir <PATH>` | Show status of `PATH/.gitignore` against all global patterns |
 
-Without options: shows per-vault gitignore status only (requires vault).
+Without options: checks the vault .gitignore only (requires vault).
 
 ### sops gitignore-clean
 
-Remove rsenv-managed section from .gitignore.
+Remove the rsenv-managed block from a `.gitignore`, keeping the rest. Same targets as
+`gitignore-sync`.
 
 ```bash
 rsenv sops gitignore-clean [OPTIONS]
@@ -841,10 +849,10 @@ rsenv sops gitignore-clean [OPTIONS]
 
 | Option | Description |
 |--------|-------------|
-| `--global` | Clean global gitignore only |
+| `--global` | Clean the base-dir .gitignore, `<base_dir>/.gitignore` |
 | `-d, --dir <PATH>` | Clean `PATH/.gitignore` |
 
-Without options: cleans per-vault gitignore only (requires vault).
+Without options: cleans the vault .gitignore only (requires vault).
 
 ## hook
 
