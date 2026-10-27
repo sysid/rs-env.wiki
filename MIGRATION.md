@@ -1,5 +1,27 @@
 # Migration Guide
 
+## v6.x to v7.0: SOPS Binary Format
+
+rsenv 7.0 encrypts and decrypts every file with SOPS' binary store
+([why](SOPS-Encryption#file-format-handling)). Ciphertexts written by 6.x for `.env` (dotenv
+store) or `.json`/`.yaml` (json/yaml store) cannot be decrypted by 7.0; they fail with
+"no binary data found in tree". Re-encrypt them once from plaintext:
+
+1. **Before upgrading**, with 6.x: `rsenv sops decrypt --global` (and `--dir PATH` for each
+   plain directory), so every plaintext is on disk. Already upgraded? Decrypt a missing
+   plaintext by hand: `sops -d --input-type dotenv --output-type dotenv --output X X.enc`
+   (`json`/`yaml` likewise).
+2. `rsenv sops status --global`: the `Orphaned .enc files` list must be empty. An orphan is a
+   ciphertext without plaintext, i.e. the only copy of that secret.
+3. Delete the old ciphertexts: `find ~/.rsenv/vaults -name '*.enc' -delete`. Required:
+   `encrypt` skips a file whose `X.<hash8>.enc` already exists, and an unchanged plaintext
+   has the same hash, so the old-format file would survive.
+4. `rsenv sops encrypt --global`, then `rsenv sops status --global --check` exits 0.
+5. Commit in the vault repo (`~/.rsenv`). git history keeps the old ciphertexts.
+
+Files with no SOPS store of their own (`dot.envrc`, `kube_config`, ...) were binary already;
+re-encrypting them changes nothing but is harmless.
+
 ## v2.4.x to v2.5.0: CLI Consistency Changes
 
 v2.5.0 standardizes the CLI interface for swap and sops commands. Both now use consistent scope behavior:
@@ -243,7 +265,8 @@ rsenv covers what confguard did. The SOPS keys keep their names and meaning
 | `sops-clean` | `sops clean --dir PATH` (keeps plaintext that is newer than its ciphertext) |
 | `fix-run-config` | none |
 
-For a SOPS directory outside the rsenv base dir (one that `CONFGUARD_BASE_DIR` pointed at):
+For a SOPS directory outside the rsenv base dir (one that `CONFGUARD_BASE_DIR` pointed at),
+with rsenv 7.0 or later:
 
 1. Move the patterns from its `confguard.toml` into the global config (`rsenv config edit --global`).
 2. `rsenv sops gitignore-sync --dir PATH`, then delete confguard's own sections from
@@ -254,10 +277,13 @@ For a SOPS directory outside the rsenv base dir (one that `CONFGUARD_BASE_DIR` p
    `.json`), while rsenv always uses the binary format
    ([why](SOPS-Encryption#file-format-handling)). Decrypt a missing plaintext with
    `sops -d --input-type json --output-type json --output X X.enc` (likewise `dotenv`;
-   other names need `binary`).
+   other names need `binary`). Check with `rsenv sops status --dir PATH`: the
+   `Orphaned .enc files` list must be empty, or hold only ciphertexts you decided to drop.
 4. Delete the old ciphertexts (`find PATH -name '*.enc' -delete`), then
-   `rsenv sops encrypt --dir PATH`. Each `X.enc` becomes `X.<hash8>.enc`, so anything
-   referring to a ciphertext by its exact name must be updated.
+   `rsenv sops encrypt --dir PATH`. The delete is required: `encrypt` skips a file whose
+   `X.<hash8>.enc` already exists, so an old-format ciphertext with a matching name would
+   survive. Each `X.enc` becomes `X.<hash8>.enc`, so anything referring to a ciphertext by
+   its exact name must be updated.
 5. `rsenv sops status --dir PATH --check` exits 0; commit the renamed files.
 6. `rsenv hook install --dir PATH`.
 

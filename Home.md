@@ -31,6 +31,9 @@ With this single connection, rsenv provides:
 - **File swapping** - Temporary development overrides with automatic tracking
 - **SOPS encryption** - Encrypt guarded contents for backup and sharing
 
+SOPS encryption also works without a vault, on any directory such as a secrets repo:
+[Encrypting a Plain Directory](SOPS-Encryption#encrypting-a-plain-directory-no-vault).
+
 ## Getting Started
 
 1. **[Quick Start](Quick-Start)** - Get productive in 5 minutes

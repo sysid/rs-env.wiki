@@ -339,7 +339,8 @@ rsenv sops decrypt --force   # only if the ciphertext should win
 The ciphertext was not written in SOPS' binary format, which rsenv always uses
 ([why](SOPS-Encryption#file-format-handling)): it comes from confguard or an older rsenv,
 which let SOPS pick dotenv/json from the file name. Decrypt it once with the matching
-format, delete the old `.enc`, and re-encrypt:
+format, delete the old `.enc`, and re-encrypt (whole vaults:
+[Upgrading to 7.0](MIGRATION#v6x-to-v70-sops-binary-format)):
 
 ```bash
 sops -d --input-type json --output-type json --output X.json X.json.enc   # or dotenv

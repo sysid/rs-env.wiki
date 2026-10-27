@@ -44,6 +44,8 @@ Some commands require an initialized vault (`rsenv vault init`), while others wo
 | `config init --global` | Create global config |
 | `config edit --global` | Edit global config |
 | `sops * --global` | All sops commands with --global flag |
+| `sops * --dir PATH` | All sops commands on a plain directory ([patterns from the global config only](SOPS-Encryption#encrypting-a-plain-directory-no-vault)) |
+| `hook * --dir PATH` | Pre-commit hook in any git repo |
 | `completion` | Generate shell completions |
 
 ### Commands Requiring Vault
@@ -60,10 +62,10 @@ Some commands require an initialized vault (`rsenv vault init`), while others wo
 | `swap diff` | Show changes since swap-in (patch by default) |
 | `vault commit` | Commit this project's vault data (must be swapped out) |
 | `swap delete` | Remove entries from the vault (project returns to swapped-out state) |
-| `sops encrypt` | Encrypt vault files (without --global) |
-| `sops decrypt` | Decrypt vault files (without --global) |
-| `sops clean` | Clean plaintext files (without --global) |
-| `sops status` | Encryption status (without --global) |
+| `sops encrypt` | Encrypt vault files (without --global / --dir) |
+| `sops decrypt` | Decrypt vault files (without --global / --dir) |
+| `sops clean` | Clean plaintext files (without --global / --dir) |
+| `sops status` | Encryption status (without --global / --dir) |
 | `config edit` | Edit vault config (without --global) |
 | `info` | Show project/vault status |
 | `vault reset` | Reset (restore files, remove symlink) |
@@ -703,7 +705,7 @@ SOPS encryption/decryption.
 | File | `sops encrypt <file>` | Encrypt/decrypt single file |
 | Vault | `sops encrypt` | All matching files in current vault |
 | Global | `sops encrypt --global` | All vaults under base_dir/vaults |
-| Directory | `sops encrypt --dir PATH` | Any directory, e.g. a repo outside the base dir |
+| Directory | `sops encrypt --dir PATH` | Any directory, no vault needed; patterns from the global config only |
 
 ### sops encrypt
 

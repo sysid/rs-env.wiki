@@ -92,6 +92,7 @@
   - [Commands](SOPS-Encryption#commands)
   - [Workflow](SOPS-Encryption#workflow)
   - [.gitignore Management](SOPS-Encryption#gitignore-management)
+  - [Encrypting a Plain Directory](SOPS-Encryption#encrypting-a-plain-directory-no-vault)
   - [File Format Handling](SOPS-Encryption#file-format-handling)
   - [Pre-commit Hook](SOPS-Encryption#pre-commit-hook)
   - [Security Model](SOPS-Encryption#security-model)

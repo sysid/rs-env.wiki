@@ -16,7 +16,8 @@ rsenv integrates with [SOPS](https://github.com/getsops/sops) to encrypt sensiti
 | `rsenv hook install` / `remove` / `status` | Manage the pre-commit hook |
 
 Every batch command works on one of three scopes: the current project's vault (default),
-all vaults (`--global`), or any directory (`--dir PATH`). Options per command:
+all vaults (`--global`), or any directory (`--dir PATH`, no vault needed; see
+[Encrypting a Plain Directory](#encrypting-a-plain-directory-no-vault)). Options per command:
 [Command Reference](Command-Reference#sops).
 
 ## Content-Addressed Encryption
@@ -117,7 +118,7 @@ For each file matching `file_extensions_enc` / `file_names_enc`:
    the old ciphertext stays, so there is always one encrypted copy.
 
 The plaintext remains; `clean` removes it. With `--dir`, see
-[A repository outside the base dir](#a-repository-outside-the-base-dir---dir).
+[Encrypting a Plain Directory](#encrypting-a-plain-directory-no-vault).
 
 Files are processed in parallel (rayon, one thread per CPU core).
 
@@ -260,21 +261,51 @@ To see which rule decides for a file, ask git:
 git -C ~/.rsenv check-ignore -v vaults/myproject-abc123/app.env
 ```
 
-### A repository outside the base dir (`--dir`)
+## Encrypting a Plain Directory (No Vault)
 
-A directory that is its own git repo (for example a secrets store) is not below
-`~/.rsenv`, so neither file covers it. `--dir` therefore writes **all** global patterns
-into `PATH/.gitignore`. A `.rsenv.toml` in that directory is not read: it is vault config.
+rsenv also manages a directory that has nothing to do with a project or vault, for example
+a git repo that only stores secrets. Every sops command takes `--dir PATH` and works there
+without `rsenv vault init`:
+
+```
+vault mode (default)                     plain-directory mode (--dir PATH)
+────────────────────                     ─────────────────────────────────
+project/.envrc ──► ~/.rsenv/vaults/x     PATH/   (any directory, own git repo)
+patterns: global ∪ <vault>/.rsenv.toml   patterns: global config ONLY
+.gitignore: base-dir + vault file        .gitignore: PATH/.gitignore, all global patterns
+```
+
+> **Constraint: a plain directory takes its patterns from the global config only.**
+> A `.rsenv.toml` inside `PATH` is not read (it is vault config), and there is no
+> per-directory config. Every plain directory therefore encrypts the same set of names;
+> two directories needing different patterns are not supported. `RSENV__SOPS__*` variables
+> change what `encrypt` selects but never the `.gitignore`, so do not set them for a
+> plain directory.
+
+Setup, once:
 
 ```bash
-rsenv sops gitignore-sync --dir ~/secrets   # opt in once
-rsenv sops encrypt --dir ~/secrets          # from now on also keeps .gitignore current
+rsenv config edit --global                  # add the directory's names to file_names_enc
+rsenv sops gitignore-sync --dir ~/secrets   # opt in: write the managed .gitignore section
+rsenv sops encrypt --dir ~/secrets
 rsenv hook install --dir ~/secrets          # block commits with stale/unencrypted files
+```
+
+Day to day: `encrypt`, `decrypt`, `clean` and `status --check` with `--dir ~/secrets`.
+
+Verify:
+
+```bash
+rsenv sops status --dir ~/secrets --check     # exit 0: nothing pending or stale
+rsenv sops decrypt --dir ~/secrets            # every file "up to date"
+sops -d ~/secrets/x.<hash8>.enc | head        # no flags: ".enc" selects the binary store
 ```
 
 Once `PATH/.gitignore` has a managed section, `encrypt --dir PATH` syncs it **before**
 encrypting, so a newly configured secret is ignored even if its encryption fails. Without
 a managed section, rsenv never creates or changes that `.gitignore`.
+
+Coming from confguard: [MIGRATION](MIGRATION#migrating-from-confguard).
 
 ## File Format Handling
 
