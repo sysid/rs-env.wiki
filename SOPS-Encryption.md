@@ -183,7 +183,11 @@ Pending encryption (1):
 
 Stale (needs re-encryption) (1):
   /home/user/.rsenv/vaults/myproject-abc123/envs/local.env (hash: a1b2c3d4 → e5f6a7b8)
+
+Summary: 2 current, 1 orphaned, 1 pending, 1 stale
 ```
+
+The last line repeats the counts, so they are visible after a long list.
 
 ## Workflow
 
