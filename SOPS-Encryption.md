@@ -143,6 +143,9 @@ A directory run never stops at one file. At the end it lists the files it did no
 decrypt, then the files sops failed on, with sops' message. It exits 0, or 70 if sops
 failed on any file. A single `FILE` whose plaintext differs is refused with an error.
 
+At most 4 files are decrypted at once: every decrypt is a private-key operation in the one
+gpg-agent, and one per CPU core exhausts its secure memory.
+
 Integrity comes from SOPS's own MAC: a tampered ciphertext fails to decrypt. The filename
 hash is not re-checked on decrypt.
 

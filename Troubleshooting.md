@@ -347,6 +347,17 @@ rm X.json.enc
 rsenv sops encrypt
 ```
 
+### Decrypt fails with "Cannot allocate memory"
+
+gpg-agent ran out of secure memory because too many decrypts ran in parallel. rsenv caps
+its own decrypts at 4; other gpg users running at the same time still count. Re-run
+`rsenv sops decrypt` (finished files are skipped), or let the agent grow its pool:
+
+```bash
+echo 'auto-expand-secmem 0x30000' >> ~/.gnupg/gpg-agent.conf
+gpgconf --kill gpg-agent
+```
+
 ### Plaintext shows up in `git status`
 
 The `.gitignore` is out of sync with the encryption patterns:
