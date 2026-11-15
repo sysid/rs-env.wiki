@@ -1,220 +1,65 @@
 # Core Concepts
 
-Understanding these core concepts will help you use rsenv effectively and appreciate why it works
-the way it does.
+## The vault
 
-## The Three Problems
-
-Development projects face three distinct but related challenges with sensitive configuration:
-
-### 1. Environment Variable Chaos
-
-Different environments (local, test, staging, production) need different values. Traditional `.env`
-files lead to:
-- Massive duplication across `local.env`, `test.env`, `prod.env`
-- Forgotten updates when shared settings change
-
-### 2. Secrets in Dangerous Places
-
-Sensitive files (credentials, certificates, API keys) live in your project directory:
-- One careless `git add .` exposes secrets forever
-- Developers constantly worry about accidental commits
-- No central place to encrypt or manage sensitive files
-
-### 3. Development Override Friction
-
-Development often needs temporary configuration overrides:
-- Swap in custom Java Class for testing
-- Use local database credentials instead of shared ones
-- Risk forgetting to swap back before committing
-
-## The Vault: A Unified Solution
-
-rsenv introduces the **Vault** - a project-associated secure storage directory that lives *outside*
-your project but is *bidirectionally linked* to it.
+A vault is one project's private directory, `<base_dir>/vaults/<project>-<id>/`
+(`base_dir` defaults to `~/.rsenv`):
 
 ```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                              The Vault Concept                              │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                             │
-│  YOUR PROJECT                          ~/.rsenv/vaults/myproject-a1b2c3d4  │
-│  (git-tracked)                         (vault - not in git)                │
-│                                                                             │
-│  .envrc ────────── symlink ──────────► dot.envrc                           │
-│     │                                     │                                │
-│     │                                     ├── # rsenv section              │
-│     │                                     │   export RSENV_VAULT=...       │
-│     │                                     │                                │
-│     │                                     └── (your original .envrc)       │
-│     │                                                                      │
-│     └── RSENV_VAULT points back ───────► [vault root]                      │
-│                                                                             │
-└─────────────────────────────────────────────────────────────────────────────┘
+~/.rsenv/                          the base dir: one git repo for all vaults
+└── vaults/myproject-a1b2c3d4/
+    ├── dot.envrc      the project's real .envrc
+    ├── envs/          env files (local.env, prod.env, ...)
+    ├── guarded/       secrets moved out of the project
+    ├── swap/          your variants of project files, plus swap state
+    └── .rsenv.toml    vault config (optional)
 ```
 
-### Bidirectional Linking
-
-One of the powers of rsenv is the **bidirectional link** between project and vault:
-
-| Direction | Mechanism | Purpose |
-|-----------|-----------|---------|
-| Project → Vault | `.envrc` symlink points to `dot.envrc` | Loads vault configuration automatically |
-| Vault → Project | `RSENV_VAULT` variable in `.envrc` | Scripts and tools can find the vault |
-
-This two-way connection means:
-- Your project automatically loads vault configuration
-- Your tools always know where the vault is
-- No manual path management required
-
-### Minimal Project Pollution
-
-rsenv is designed for **minimal interference** with your project:
-
-| What Changes | What Doesn't |
-|--------------|--------------|
-| `.envrc` becomes a symlink | No new files created |
-| Guarded files become symlinks | Project structure unchanged |
-| | No rsenv config files in project |
-| | No hidden directories added |
-| | gitignore untouched |
-
-**The only visible change**: `.envrc` symlink to the vault (you can even add it to your global
-gitignore list, since in the vault its name is `dot.envrc`, your bespoke configuration will be part
-of version control of your vault)
-
-## Three Capabilities, One Tool
-
-rsenv unifies three previously separate tools into one coherent system:
-
-### 1. Environment Hierarchy
-
-Build DRY environment configurations from simple, inheritable pieces:
-
-```bash
-# base.env - shared across all environments
-export DATABASE_PORT=5432
-export LOG_FORMAT=json
-
-# local.env - inherits from base
-# rsenv: base.env
-export DATABASE_HOST=localhost
-export LOG_LEVEL=debug
-
-# prod.env - also inherits from base
-# rsenv: base.env
-export DATABASE_HOST=prod-db.internal
-export LOG_LEVEL=warn
-```
-
-**Key insight**: The `# rsenv: base.env` comment creates parent-child inheritance. Variables flow
-down; children override parents.
-
-### 2. File Guarding
-
-Move sensitive files to the vault, leaving symlinks in their place:
+## The link
 
 ```
-project/                              vault/guarded/
-├── config/                           └── config/
-│   └── secrets.yaml → symlink ─────────► secrets.yaml (actual file)
-└── certs/
-    └── private.key → symlink ─────────► certs/private.key
+myproject/.envrc ──symlink──► vault/dot.envrc ──exports──► RSENV_VAULT=<vault>
 ```
 
-**Guard** a file: move it to vault, create symlink
-**Unguard** a file: move it back, remove symlink
+The project finds its vault through that symlink; scripts find it through `RSENV_VAULT`. The
+symlink is the only change to your repo besides guarded files becoming symlinks. rsenv looks
+at `<project>/.envrc` only, not at parent directories, so run commands from the project root
+or pass `-C DIR` (`guard add` is the exception: it searches upward from the file).
 
-The project structure stays identical. Git sees symlinks, not secrets.
+Inside a vault a leading dot becomes `dot.` (`.envrc` → `dot.envrc`), so a vault's own
+`.gitignore` or `.envrc` never takes effect by accident. Commands always take project paths.
 
-### 3. File Swapping
+## Guard vs. swap
 
-Temporarily replace project files with vault versions:
+| | Guard | Swap |
+|---|---|---|
+| For | secrets the project needs on disk | local versions of committed files |
+| Lasts | for good | while swapped in |
+| Project holds | a symlink into the vault | the real file (yours or the original) |
+| Undo | `guard restore` | `swap out` |
 
-```
-Normal state:                         After "swap in":
-project/application.yml (original) → project/application.yml (from vault)
-vault/swap/application.yml (dev)     vault/swap/application.yml.original (backup)
-```
+Swapped-in state belongs to one **host**: a vault shared across machines refuses a swap on
+host B while host A has it swapped in.
 
-**Swap in**: Replace project file with vault's custom workspace version
-**Swap out**: Restore original, save changes to vault
+## The vault repo
 
-Swap state is tracked per-hostname, preventing conflicts on shared directories.
+The base dir is meant to be a git repo you create once. Plaintext secrets are gitignored;
+their SOPS ciphertexts (`<name>.<hash8>.enc`) are committed. `rsenv vault commit` encrypts and
+commits one project's vault. See [Backup and Recovery](Backup-and-Recovery).
 
-## The Vault Structure
+## Config layers
 
-When you initialize a project, `rsenv` creates:
+Each layer overrides the one above:
 
-```
-~/.rsenv/vaults/{project-name}-{short-id}/
-├── dot.envrc           # The "real" .envrc (symlinked from project)
-├── envs/               # Environment hierarchy files
-│   ├── local.env       # export RUN_ENV="local"
-│   ├── test.env        # export RUN_ENV="test"
-│   ├── int.env         # export RUN_ENV="int"
-│   └── prod.env        # export RUN_ENV="prod"
-├── guarded/            # Sensitive files moved from project
-│   └── (mirrors project structure)
-└── swap/               # Development override files
-    └── (mirrors project structure)
-```
+1. compiled defaults
+2. global config (`rsenv config path` shows where); its lists **replace** the defaults
+3. vault config `<vault>/.rsenv.toml`; its lists **add** to the global ones, `"!x"` removes `x`
+4. `RSENV__<KEY>` environment variables (e.g. `RSENV__BASE_DIR`)
 
-## How It All Fits Together
+Details: [Configuration](Configuration).
 
-Here's a typical workflow:
+## Everything can be undone
 
-```bash
-# 1. Initialize vault for your project
-cd ~/myproject
-rsenv vault init
-
-# 2. Set up environment hierarchy in vault
-#    (edit vault/envs/local.env, create additional .env files)
-
-# 3. Guard sensitive files
-rsenv guard add config/secrets.yaml
-rsenv guard add .credentials/api-key
-
-# 4. Build environment for current context
-rsenv env build $RSENV_VAULT/envs/local.env
-
-# 5. Encrypt vault for backup/sharing
-rsenv sops encrypt
-```
-
-## Why This Design?
-
-### Single Point of Truth
-
-Each project has exactly one vault. All sensitive configuration, environment variables, and
-custom development overrides live there. No scattered files, no confusion.
-
-### Defense in Depth
-
-Multiple layers protect your secrets:
-1. **Vault location**: Outside project directory, outside project git
-2. **Symlinks**: Git commits harmless symlinks, not secrets
-3. **SOPS encryption**: Vault contents can be encrypted at rest
-4. **gitignore automation**: SOPS commands auto-update `.gitignore` in vault (only encrypted
-   versions go into vault's Github repo)
-
-### Reversibility
-
-Every rsenv operation is reversible:
-- `rsenv vault init` → `rsenv vault reset`
-- `rsenv guard add` → `rsenv guard restore`
-- `rsenv swap in` → `rsenv swap out`
-
-You can always return to your original project state.
-
-The exception is deliberate: `rsenv swap delete` and `rsenv guard delete` remove data
-from the vault for good (recoverable only from committed vault history), so both
-list what they will remove and ask first.
-
-## Next Steps
-
-- **[Quick Start](Quick-Start)** - Get productive in 5 minutes
-- **[Environment Variables](Environment-Variables)** - Master hierarchical environments
-- **[Vault Management](Vault-Management)** - Guard and manage sensitive files
-- **[File Swapping](File-Swapping)** - Development overrides
+`vault init` ↔ `vault reset`, `guard add` ↔ `guard restore`, `swap in` ↔ `swap out`,
+`worktree attach` ↔ `worktree detach`. Only `guard delete` and `swap delete` destroy data, and
+both ask first.
