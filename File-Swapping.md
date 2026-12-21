@@ -32,13 +32,22 @@ rsenv swap out                       # sync, then the original restored
 
 Paths are relative to the project. Change a swap entry's structure (move, rename, delete) only
 while it is swapped out. Entries nested in each other (`.github` and `.github/skills`) cannot
-be swapped in at the same time.
+be swapped in at the same time, and `swap init` and `swap delete` refuse a path inside or
+around a swapped-in entry. A name starting with `dot.` cannot become an entry: the vault
+stores `.foo` as `dot.foo`, so swap commands would read it as `.foo`.
+
+If `swap out` cannot delete part of the project copy (a file it may not unlink), it leaves that
+rest at `PATH.rsenv_removing` and warns; the content is already safe in the vault copy.
 
 ## One host at a time
 
 `swap in` writes a lock `<vault>/swap/PATH@@<host>@@rsenv_active`, a small text file that is
 committed with the vault. Another machine sharing the vault is refused until that host swaps
 out.
+
+A lock that rsenv cannot read stops every swap command and `vault commit` for that vault, with
+its path in the error. Resolve a merge conflict in it, or swap the entry out with the rsenv
+version that swapped it in (rsenv 7 locks are not readable by later versions).
 
 ## Your edits and the vault repo
 
