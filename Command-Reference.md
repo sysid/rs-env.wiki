@@ -8,7 +8,11 @@ paths are relative to the project, other file arguments to the current directory
 debug output.
 
 **Scopes** of `swap out`, `swap status`, `vault commit` and the `sops` commands: default = this project's vault,
-`--global` = every vault, `--dir PATH` (sops only) = any directory.
+`--global` = every vault (`--vault-base DIR` uses another directory of vaults), `--dir PATH`
+(sops only) = any directory.
+
+**Encryption** happens in `vault commit` (unless `--no-encrypt`) and `sops encrypt`, never on
+its own; see [SOPS Encryption](SOPS-Encryption#when-encryption-happens).
 
 ## vault: [Vault Management](Vault-Management)
 

@@ -53,9 +53,10 @@ when you leave a directory whose `.envrc` changed it. `type rsenv` shows which o
 
 ## SOPS
 
-**Plaintext shows up in `git status`**: the `.gitignore` block is out of date:
-`rsenv sops gitignore-sync` (`--global` for the base dir). `git check-ignore -v FILE` shows
-which rule decides.
+**Plaintext shows up in `git status`**: either its name matches no encryption pattern (add
+one), or the `.gitignore` block is out of date, e.g. after editing the config outside
+`rsenv config edit`: `rsenv sops gitignore-sync` (`--global` for the base dir).
+`git check-ignore -v FILE` shows which rule decides.
 
 **`decrypt` lists files as "not decrypted"**: their plaintext differs from the ciphertext and
 may hold unsaved edits. `sops status` says `stale`? Then `encrypt`. Want the ciphertext's
@@ -69,7 +70,19 @@ confguard. See [Migration](MIGRATION).
 `~/.gnupg/gpg-agent.conf` and run `gpgconf --kill gpg-agent`.
 
 **`vault commit` refuses plaintext in `guarded/`**: the file matches no encryption pattern.
-Add its name to `sops.file_names_enc`, then `rsenv sops encrypt`.
+Add its name to `sops.file_names_enc`, then `rsenv sops encrypt`. The refusal leaves the file
+staged in `~/.rsenv`: unstage it with `git -C ~/.rsenv restore --staged <path>` before anyone
+runs a plain `git commit` there.
+
+**A plaintext secret is tracked in the vault repo** (`git ls-files` lists it): a `.gitignore`
+rule does not apply to files git already tracks. `git rm --cached <file>`, make sure a pattern
+covers it ([which files](SOPS-Encryption#which-files-the-patterns)), commit. If it was ever
+pushed, the secret is in the history: rotate it.
+
+**The pre-commit hook let a stale file through**: the hook passes when `rsenv` is not on
+`PATH` (a GUI git client, a cron job) and when you commit with `--no-verify`. It also only
+checks files that match a pattern, and from `~/.rsenv` only the global patterns
+([why](SOPS-Encryption#which-files-the-patterns)).
 
 ## Report a bug
 

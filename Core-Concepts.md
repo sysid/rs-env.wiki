@@ -17,9 +17,7 @@ A vault is one project's private directory, `<base_dir>/vaults/<project>-<id>/`
 
 ## The link
 
-```
-myproject/.envrc ──symlink──► vault/dot.envrc ──exports──► RSENV_VAULT=<vault>
-```
+![The project's .envrc is a symlink to the vault's dot.envrc, which exports RSENV_VAULT](https://raw.githubusercontent.com/sysid/rs-env/main/doc/diagrams/vault-concept.svg)
 
 The project finds its vault through that symlink; scripts find it through `RSENV_VAULT`. The
 symlink is the only change to your repo besides guarded files becoming symlinks. rsenv looks
@@ -43,9 +41,11 @@ host B while host A has it swapped in.
 
 ## The vault repo
 
-The base dir is meant to be a git repo you create once. Plaintext secrets are gitignored;
-their SOPS ciphertexts (`<name>.<hash8>.enc`) are committed. `rsenv vault commit` syncs
-swapped-in files, encrypts and commits one project's vault. See [Backup and Recovery](Backup-and-Recovery).
+The base dir is meant to be a git repo you create once. Files whose names match the
+encryption patterns (default `*.env`, `*.envrc`) are gitignored as plaintext; their SOPS
+ciphertexts (`<name>.<hash8>.enc`) are committed. `rsenv vault commit` syncs swapped-in files,
+encrypts and commits one project's vault. Any other file in the vault is committed as it is.
+See [SOPS Encryption](SOPS-Encryption) and [Backup and Recovery](Backup-and-Recovery).
 
 ## Config layers
 

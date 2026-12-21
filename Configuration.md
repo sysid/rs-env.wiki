@@ -15,6 +15,11 @@ commented template first).
 
 Note the double underscore: `RSENV_EDITOR` is ignored.
 
+The `.gitignore` blocks are built from the global and vault **files** only, never from
+`RSENV__` variables: `RSENV__SOPS__FILE_EXTENSIONS_ENC=yaml` makes rsenv encrypt `*.yaml`, but
+does not gitignore its plaintext. Put patterns into a config file
+([why it matters](SOPS-Encryption#what-gitignore-cannot-do)).
+
 ## Settings
 
 ```toml
@@ -41,4 +46,9 @@ borrow = []                    # extra paths worktree attach links, e.g. ["CLAUD
 file_extensions_enc = ["yaml", "!env"]   # global ["env", "envrc"] → ["envrc", "yaml"]
 ```
 
-Adding is the default because encrypting too much is harmless, too little is not.
+Adding is the default because encrypting too much is harmless, too little is not. Removing
+also un-ignores: that vault's `.gitignore` gets `!*.env`, so its `.env` files are plaintext to
+git, and `vault commit` refuses them in `envs/`. Remove a pattern only for files that hold no
+secrets.
+`rsenv config edit` updates the matching `.gitignore` block when you save; after editing a
+config file any other way, run `rsenv sops gitignore-sync`.

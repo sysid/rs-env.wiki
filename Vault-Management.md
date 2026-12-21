@@ -29,6 +29,10 @@ rsenv guard delete config/secrets.yaml # vault copy, ciphertexts and link; asks 
 ```
 
 `guard add` works from any subdirectory: it finds the vault by searching upward for the
-`.envrc` symlink. `vault commit` refuses to commit a guarded file as plaintext, so make sure it
-matches the [encryption patterns](SOPS-Encryption#configure): add its name to
-`sops.file_names_enc` unless its extension is already listed.
+`.envrc` symlink.
+
+`guard add` does not touch any `.gitignore`. A guarded file is encrypted and its plaintext
+gitignored only if it matches the
+[encryption patterns](SOPS-Encryption#which-files-the-patterns) (default `*.env`, `*.envrc`):
+add its name to `sops.file_names_enc` unless its extension is already listed. Otherwise
+`vault commit` refuses it, and a plain `git commit` in `~/.rsenv` would commit it as plaintext.

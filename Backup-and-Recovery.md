@@ -5,15 +5,23 @@ one git repo at the base dir (`~/.rsenv`) that you create once and push to a pri
 
 ## Set up the vault repo
 
+![~/.rsenv is one git repo: ciphertexts and swap files are committed, plaintext is gitignored](https://raw.githubusercontent.com/sysid/rs-env/main/doc/diagrams/backup.svg)
+
 ```bash
 cd ~/.rsenv
 git init
 rsenv sops gitignore-sync --global   # plaintext of every encryption pattern is ignored
+rsenv hook install                   # block commits while a ciphertext is stale or missing
 rsenv sops encrypt --global
-git add -A && git commit -m "Initial vault"
+git add -A
+git status --short                   # look before the first commit: no plaintext secrets
+git commit -m "Initial vault"
 git remote add origin git@github.com:you/rsenv-vault.git && git push -u origin main
-rsenv hook install                   # optional: block commits with stale ciphertexts
 ```
+
+Look at `git status` before the first commit: the `.gitignore` only covers names that match an
+encryption pattern ([which files](SOPS-Encryption#which-files-the-patterns)). A secret that was
+committed once stays in the history even after you remove it.
 
 ## Checkpoint a project
 
@@ -34,8 +42,9 @@ project:        /home/you/dev/myproject
 project-commit: a3bddf6028e11155c9f2bd66776d395a99a3ef83 (main)
 ```
 
-It refuses plaintext secrets in `envs/` or `guarded/`, and an entry whose vault copy changed
-since its last sync (see [File Swapping](File-Swapping)).
+It encrypts first ([how](SOPS-Encryption#when-encryption-happens)), and refuses plaintext
+secrets in `envs/`, `guarded/` or `dot.envrc`, and an entry whose vault copy changed since its
+last sync (see [File Swapping](File-Swapping)).
 
 `--global` does the same for every vault under `<base_dir>/vaults`, one commit per vault with
 changes, which suits a scheduled sweep. A vault whose project is gone is skipped with a warning.
@@ -46,8 +55,9 @@ and `--push` pushes nothing.
 
 | Item | Backed up as |
 |---|---|
-| env files, guarded files, `dot.envrc` | their ciphertext, once encrypted |
-| swap variants | the files themselves (not secrets) |
+| env files, `dot.envrc` | their ciphertext, once encrypted |
+| guarded files | their ciphertext, if their name matches a pattern; otherwise `vault commit` refuses them |
+| swap variants | the files themselves, as they are; a variant whose name matches a pattern as ciphertext |
 | files currently swapped in | their state at the last `swap sync` or `vault commit` |
 | your GPG/Age private key | nothing: back it up yourself |
 

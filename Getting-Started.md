@@ -1,5 +1,9 @@
 # Getting Started
 
+The whole flow at a glance; the sections below walk through it.
+
+![rsenv workflow: vault init, env envrc, guard add, swap in, work, vault commit, swap out](https://raw.githubusercontent.com/sysid/rs-env/main/doc/diagrams/workflow.svg)
+
 ## Install
 
 ```bash
@@ -51,6 +55,10 @@ rsenv guard add config/secrets.yaml
 ls -l config/secrets.yaml      # -> symlink into $RSENV_VAULT/guarded/
 ```
 
+Only `*.env` and `*.envrc` are encrypted by default. Add `yaml` (or the file name) to the
+encryption patterns before step 5, or `vault commit` refuses the plaintext
+([which files](SOPS-Encryption#which-files-the-patterns)).
+
 ## 4. Keep a local version of a committed file
 
 ```bash
@@ -70,6 +78,10 @@ Then, whenever you want a checkpoint:
 ```bash
 rsenv vault commit -a      # syncs swapped-in files, encrypts, commits this project's vault only
 ```
+
+Encryption is part of `vault commit`; nothing encrypts on its own. Plaintext that matches a
+pattern stays gitignored, only its `*.enc` reaches the vault repo
+([how](SOPS-Encryption#when-encryption-happens)).
 
 ## Undo
 

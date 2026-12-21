@@ -18,7 +18,7 @@ into its vault.
 | [Vault Management](Vault-Management) | vault lifecycle, guarding secrets |
 | [File Swapping](File-Swapping) | local versions of committed files |
 | [Git Worktrees](Git-Worktrees) | using the vault from `git worktree add` checkouts |
-| [SOPS Encryption](SOPS-Encryption) | encrypting vaults and plain directories |
+| [SOPS Encryption](SOPS-Encryption) | how encryption and `.gitignore` keep secrets out of git; plain directories |
 | [Backup and Recovery](Backup-and-Recovery) | the vault repo, restoring old versions |
 
 Reference: [Command Reference](Command-Reference) · [Configuration](Configuration) ·
