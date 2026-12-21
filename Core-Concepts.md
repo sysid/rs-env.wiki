@@ -44,8 +44,8 @@ host B while host A has it swapped in.
 ## The vault repo
 
 The base dir is meant to be a git repo you create once. Plaintext secrets are gitignored;
-their SOPS ciphertexts (`<name>.<hash8>.enc`) are committed. `rsenv vault commit` encrypts and
-commits one project's vault. See [Backup and Recovery](Backup-and-Recovery).
+their SOPS ciphertexts (`<name>.<hash8>.enc`) are committed. `rsenv vault commit` syncs
+swapped-in files, encrypts and commits one project's vault. See [Backup and Recovery](Backup-and-Recovery).
 
 ## Config layers
 

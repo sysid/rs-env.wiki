@@ -18,13 +18,14 @@ rsenv hook install                   # optional: block commits with stale cipher
 ## Checkpoint a project
 
 ```bash
-rsenv swap out
 rsenv vault commit -a          # -a: generated message; without it your editor opens
 rsenv vault commit -a --push
+rsenv vault commit --global -a # every vault, one commit each, from any directory
 ```
 
-`vault commit` encrypts first, then commits **only this project's vault** (other vaults' pending
-changes stay out) and records the project's HEAD in the message:
+`vault commit` syncs swapped-in entries into their vault copies (they stay swapped in), encrypts,
+then commits **only this project's vault** (other vaults' pending changes stay out) and records
+the project's HEAD in the message:
 
 ```
 vault(myproject): checkpoint @ a3bddf6
@@ -33,8 +34,13 @@ project:        /home/you/dev/myproject
 project-commit: a3bddf6028e11155c9f2bd66776d395a99a3ef83 (main)
 ```
 
-It refuses while anything is swapped in, because the vault then holds a frozen copy, not your
-edits, and it refuses plaintext secrets in `envs/` or `guarded/`.
+It refuses plaintext secrets in `envs/` or `guarded/`, and an entry whose vault copy changed
+since its last sync (see [File Swapping](File-Swapping)).
+
+`--global` does the same for every vault under `<base_dir>/vaults`, one commit per vault with
+changes, which suits a scheduled sweep. A vault whose project is gone is skipped with a warning.
+A failing vault is left uncommitted while the others proceed; the command then exits non-zero,
+and `--push` pushes nothing.
 
 ## What is backed up
 
@@ -42,7 +48,7 @@ edits, and it refuses plaintext secrets in `envs/` or `guarded/`.
 |---|---|
 | env files, guarded files, `dot.envrc` | their ciphertext, once encrypted |
 | swap variants | the files themselves (not secrets) |
-| files currently swapped in | nothing: swap out first |
+| files currently swapped in | their state at the last `swap sync` or `vault commit` |
 | your GPG/Age private key | nothing: back it up yourself |
 
 ## Recover

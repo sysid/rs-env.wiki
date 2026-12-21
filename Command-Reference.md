@@ -7,7 +7,7 @@ explains the terms.
 paths are relative to the project, other file arguments to the current directory). `-v` logs
 debug output.
 
-**Scopes** of `swap out`, `swap status` and the `sops` commands: default = this project's vault,
+**Scopes** of `swap out`, `swap status`, `vault commit` and the `sops` commands: default = this project's vault,
 `--global` = every vault, `--dir PATH` (sops only) = any directory.
 
 ## vault: [Vault Management](Vault-Management)
@@ -17,7 +17,7 @@ debug output.
 | `vault init [DIR] [--absolute]` | create the vault, symlink `.envrc` into it |
 | `vault reset [DIR]` | undo `init`: guarded files and `.envrc` back into the project |
 | `vault reconnect DOT_ENVRC` | re-create the `.envrc` symlink to an existing vault |
-| `vault commit [-a] [--push] [--no-encrypt]` | encrypt, then commit this vault to the vault repo; requires swapped out |
+| `vault commit [-a] [--global] [--push] [--no-encrypt]` | sync swapped-in entries, encrypt, commit this vault to the vault repo; `--global` (needs `-a`) = every vault, one commit each |
 | `info [--check]` | vault, guarded and swapped files, worktrees, problems |
 
 ## env: [Environment Variables](Environment-Variables)
@@ -48,9 +48,11 @@ debug output.
 |---|---|
 | `swap init PATH...` | move files into `<vault>/swap/` (once) |
 | `swap in PATH...` | put your variants in, park the originals |
-| `swap out [PATH...] [--global] [--allow-borrowed]` | edits back to the vault, originals restored |
+| `swap sync [PATH...] [--force]` | edits into the vault copy; stays swapped in |
+| `swap out [PATH...] [--global] [--allow-borrowed]` | sync, then originals restored |
 | `swap status [--global] [--silent] [--absolute]` | what is swapped in, by which host |
-| `swap diff [PATH...] [--stat] [--silent] [--no-pager]` | your changes since swap in |
+| `swap diff [PATH...] [--stat] [--silent] [--no-pager]` | your changes against the vault copy |
+| `swap log [PATH...] [-p] [--no-pager]` | vault repo history of this project's swap entries |
 | `swap delete PATH... [-y] [--allow-borrowed]` | remove entries from the vault; asks first |
 
 ## worktree: [Git Worktrees](Git-Worktrees)
@@ -88,6 +90,6 @@ debug output.
 | 2 | invalid arguments; for `swap status/diff --silent`: no vault |
 | 64 | usage error (e.g. no files given) |
 | 66 | path is not managed (`swap delete`, `guard delete`) |
-| 70 | operation failed (e.g. sops failed, `vault commit` refused) |
+| 70 | operation failed (e.g. sops failed, a `--global` run with failing vaults) |
 | 74 | I/O error |
-| 77 | refused for safety (linked worktree, borrowed entry, other host, conflict) |
+| 77 | refused for safety (linked worktree, borrowed entry, other host, conflict, vault copy changed since sync) |

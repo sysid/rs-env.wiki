@@ -68,8 +68,7 @@ make the base dir a git repo once ([Backup and Recovery](Backup-and-Recovery#set
 Then, whenever you want a checkpoint:
 
 ```bash
-rsenv swap out
-rsenv vault commit -a      # encrypts, commits this project's vault only
+rsenv vault commit -a      # syncs swapped-in files, encrypts, commits this project's vault only
 ```
 
 ## Undo
