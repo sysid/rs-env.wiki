@@ -1,15 +1,24 @@
-# Backup and Recovery
+# Backup and New Machines
 
-Your vaults hold things that by design are in no project repo. They become durable through
-one git repo at the base dir (`~/.rsenv`) that you create once and push to a private remote.
+What is in your vaults is in no project repo, so nobody else has a copy. One git repo at `~/.rsenv`,
+pushed to a private remote, gives you history, a backup and a way to set up the next machine.
+
+After the one-time setup below, this is the only command you need:
+
+```bash
+rsenv vault commit -a --push
+```
 
 ## Set up the vault repo
 
 ![~/.rsenv is one git repo: ciphertexts and swap files are committed, plaintext is gitignored](https://raw.githubusercontent.com/sysid/rs-env/main/doc/diagrams/backup.svg)
 
+You need an encryption key in the global config first
+([Getting Started, step 5](Getting-Started#5-encrypt-and-back-up)).
+
 ```bash
 cd ~/.rsenv
-git init
+git init -b main
 rsenv sops gitignore-sync --global   # plaintext of every encryption pattern is ignored
 rsenv hook install                   # block commits while a ciphertext is stale or missing
 rsenv sops encrypt --global

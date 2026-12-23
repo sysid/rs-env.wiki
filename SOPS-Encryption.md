@@ -1,4 +1,7 @@
-# SOPS Encryption
+# Encryption in Detail
+
+For daily use, [Guard](Guarding-Secrets) and `rsenv vault commit` are enough. This page explains what
+happens underneath: when files are encrypted, which ones, and what keeps plaintext out of git.
 
 rsenv encrypts vault files with [SOPS](https://github.com/getsops/sops) (GPG or Age) so the
 vault repo can be pushed and shared. Plaintext stays on your disk and is gitignored; only

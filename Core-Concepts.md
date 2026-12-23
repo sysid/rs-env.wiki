@@ -1,65 +1,73 @@
-# Core Concepts
+# How It Works
 
-## The vault
+Three ideas are enough to use rsenv with confidence: the vault, the link, and the difference between
+swap and guard.
 
-A vault is one project's private directory, `<base_dir>/vaults/<project>-<id>/`
-(`base_dir` defaults to `~/.rsenv`):
+## 1. The vault: one private directory per project
 
 ```
-~/.rsenv/                          the base dir: one git repo for all vaults
-└── vaults/myproject-a1b2c3d4/
-    ├── dot.envrc      the project's real .envrc
-    ├── envs/          env files (local.env, prod.env, ...)
-    ├── guarded/       secrets moved out of the project
-    ├── swap/          your variants of project files, plus swap state
-    └── .rsenv.toml    vault config (optional)
+~/.rsenv/                    one git repo for all your vaults
+└── vaults/shop-a1b2c3d4/
+    ├── dot.envrc            the project's real .envrc
+    ├── swap/                your versions of project files
+    ├── guarded/             secrets moved out of the project
+    ├── envs/                env files: local.env, prod.env, ...
+    └── .rsenv.toml          settings for this vault (optional)
 ```
 
-## The link
+In a vault, a leading dot is written as `dot.`: `.envrc` is stored as `dot.envrc`. That way a stored
+`.gitignore` or `.envrc` cannot take effect inside the vault. In commands you always use the project's
+path, such as `.env`.
 
-![The project's .envrc is a symlink to the vault's dot.envrc, which exports RSENV_VAULT](https://raw.githubusercontent.com/sysid/rs-env/main/doc/diagrams/vault-concept.svg)
+## 2. The link: direnv connects project and vault
 
-The project finds its vault through that symlink; scripts find it through `RSENV_VAULT`. The
-symlink is the only change to your repo besides guarded files becoming symlinks. rsenv looks
-at `<project>/.envrc` only, not at parent directories, so run commands from the project root
-or pass `-C DIR` (`guard add` is the exception: it searches upward from the file).
+[direnv](https://direnv.net) loads a file called `.envrc` whenever you enter a directory. rsenv makes
+that file a symlink into the vault:
 
-Inside a vault a leading dot becomes `dot.` (`.envrc` → `dot.envrc`), so a vault's own
-`.gitignore` or `.envrc` never takes effect by accident. Commands always take project paths.
+![direnv loads .envrc, a symlink to dot.envrc in the vault, which exports your variables into the shell](https://raw.githubusercontent.com/sysid/rs-env/main/doc/diagrams/vault-link.svg)
 
-## Guard vs. swap
+This one link does two jobs. Your shell gets the project's variables, plus `RSENV_VAULT` with the path
+of the vault. And rsenv finds the vault by following it.
 
-| | Guard | Swap |
+What follows from that:
+
+- **Run commands from the project root**, or pass `-C DIR`. rsenv looks at `.envrc` in that directory
+  only, not in its parents. `guard add` is the exception and works from any subdirectory.
+- **`direnv allow` is your confirmation.** direnv asks for it whenever the content of `.envrc` has
+  changed, for example after `rsenv env envrc`.
+- **The link should stay out of git.** Put `.envrc` into `.git/info/exclude` or your global gitignore.
+
+## 3. Swap or guard?
+
+| | Swap | Guard |
 |---|---|---|
-| For | secrets the project needs on disk | local versions of committed files |
-| Lasts | for good | while swapped in |
-| Project holds | a symlink into the vault | the real file (yours or the original) |
-| Undo | `guard restore` | `swap out` |
+| Use it for | your version of a committed file; your own notes and scripts | secrets |
+| How long | while you work: in, then out | permanently |
+| What the project holds | a real file, yours or the team's | a symlink into the vault |
+| Set up | `swap init` | `guard add` |
+| Undo | `swap out` | `guard restore` |
 
-Swapped-in state belongs to one **host**: a vault shared across machines refuses a swap on
-host B while host A has it swapped in.
+Rule of thumb: if the team has a version of the file too, swap it. If it is a secret, guard it.
 
-## The vault repo
+## The choices behind it
 
-The base dir is meant to be a git repo you create once. Files whose names match the
-encryption patterns (default `*.env`, `*.envrc`) are gitignored as plaintext; their SOPS
-ciphertexts (`<name>.<hash8>.enc`) are committed. `rsenv vault commit` syncs swapped-in files,
-encrypts and commits one project's vault. Any other file in the vault is committed as it is.
-See [SOPS Encryption](SOPS-Encryption) and [Backup and Recovery](Backup-and-Recovery).
+| Choice | Why |
+|---|---|
+| direnv loads the environment | It is reliable, works in every common shell, and only runs what you have allowed |
+| Vaults live outside the project | `git add -A` or `git clean` in the project cannot reach them |
+| Swapped files are real files, not symlinks | Containers and build tools see a normal file |
+| One git repo for all vaults | One remote to set up, one clone on a new machine |
+| Encryption happens on `vault commit` | You work with plaintext on your own disk; only ciphertext leaves it |
 
-## Config layers
+## What can be undone
 
-Each layer overrides the one above:
+| Do | Undo |
+|---|---|
+| `vault init` | `vault reset` |
+| `swap in` | `swap out` |
+| `guard add` | `guard restore` |
+| `worktree attach` | `worktree detach` |
 
-1. compiled defaults
-2. global config (`rsenv config path` shows where); its lists **replace** the defaults
-3. vault config `<vault>/.rsenv.toml`; its lists **add** to the global ones, `"!x"` removes `x`
-4. `RSENV__<KEY>` environment variables (e.g. `RSENV__BASE_DIR`)
+Only `guard delete` and `swap delete` destroy data. Both ask first.
 
-Details: [Configuration](Configuration).
-
-## Everything can be undone
-
-`vault init` ↔ `vault reset`, `guard add` ↔ `guard restore`, `swap in` ↔ `swap out`,
-`worktree attach` ↔ `worktree detach`. Only `guard delete` and `swap delete` destroy data, and
-both ask first.
+Next: [Swap](File-Swapping), the feature you will use most.

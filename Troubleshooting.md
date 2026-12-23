@@ -14,6 +14,12 @@ broken. `rsenv vault reconnect <vault>/dot.envrc` re-creates it and updates the 
 **`info` shows `source-dir-mismatch`**: the vault records another project path, usually after a
 move. Same fix: `vault reconnect`.
 
+**`.envrc` shows up in `git status`**: it is the link to your vault. Hide it in this clone with
+`echo .envrc >> .git/info/exclude`, or for all projects in your global gitignore.
+
+**`RSENV_VAULT` is empty**: direnv has not loaded the project. Check that direnv is hooked into your
+shell, then run `direnv allow`.
+
 ## Environments
 
 **A value with `$` arrives mangled** (`0$s7...` becomes `0...`): it was double-quoted, so
@@ -81,8 +87,7 @@ pushed, the secret is in the history: rotate it.
 
 **The pre-commit hook let a stale file through**: the hook passes when `rsenv` is not on
 `PATH` (a GUI git client, a cron job) and when you commit with `--no-verify`. It also only
-checks files that match a pattern, and from `~/.rsenv` only the global patterns
-([why](SOPS-Encryption#which-files-the-patterns)).
+checks files that match an encryption pattern ([which files](SOPS-Encryption#which-files-the-patterns)).
 
 ## Report a bug
 

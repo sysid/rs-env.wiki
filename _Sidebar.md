@@ -1,21 +1,26 @@
-**rsenv**
+**[rsenv](Home)**
 
-- [Home](Home)
-- [Getting Started](Getting-Started)
-- [Core Concepts](Core-Concepts)
+**Learn**
 
-**Features**
+1. [Getting Started](Getting-Started)
+2. [How It Works](Core-Concepts)
 
-- [Environment Variables](Environment-Variables)
-- [Vault Management](Vault-Management)
-- [File Swapping](File-Swapping)
-- [Git Worktrees](Git-Worktrees)
-- [SOPS Encryption](SOPS-Encryption)
-- [Backup and Recovery](Backup-and-Recovery)
+**Use**
 
-**Reference**
+- [Swap: your version of a file](File-Swapping)
+- [Guard: secrets](Guarding-Secrets)
+- [Env files](Environment-Variables)
+- [Backup and new machines](Backup-and-Recovery)
 
-- [Command Reference](Command-Reference)
+**Go deeper**
+
+- [Encryption in detail](SOPS-Encryption)
+- [Git worktrees](Git-Worktrees)
+- [Managing vaults](Vault-Management)
+
+**Look up**
+
+- [Commands](Command-Reference)
 - [Configuration](Configuration)
 - [Troubleshooting](Troubleshooting)
 - [Migration](MIGRATION)

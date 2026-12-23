@@ -1,4 +1,7 @@
-# Vault Management
+# Managing Vaults
+
+You need this page when you create, move, rename or remove a project, or want an overview of all
+vaults.
 
 ## Lifecycle
 
@@ -27,23 +30,4 @@ from anywhere, run `rsenv vault list`:
 
 `rsenv vault list --check` prints nothing and exits 1 if any vault is not `ok`.
 
-## Guarding secrets
-
-A guarded file lives in `<vault>/guarded/` for good; the project keeps a symlink at the same
-path, so tools still find it and git only ever sees the symlink.
-
-```bash
-rsenv guard add config/secrets.yaml    # move into the vault, leave a symlink
-rsenv guard list                       # project paths, encrypted or not
-rsenv guard restore config/secrets.yaml
-rsenv guard delete config/secrets.yaml # vault copy, ciphertexts and link; asks first
-```
-
-`guard add` works from any subdirectory: it finds the vault by searching upward for the
-`.envrc` symlink.
-
-`guard add` does not touch any `.gitignore`. A guarded file is encrypted and its plaintext
-gitignored only if it matches the
-[encryption patterns](SOPS-Encryption#which-files-the-patterns) (default `*.env`, `*.envrc`):
-add its name to `sops.file_names_enc` unless its extension is already listed. Otherwise
-`vault commit` refuses it, and a plain `git commit` in `~/.rsenv` would commit it as plaintext.
+To move secrets into the vault, see [Guard](Guarding-Secrets).

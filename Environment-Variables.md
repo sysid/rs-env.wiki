@@ -1,8 +1,19 @@
-# Environment Variables
+# Env Files
+
+`local.env`, `test.env`, `staging.env`, `prod.env`: most of their lines are the same, and sooner or
+later one copy is out of date. With rsenv an env file names a parent and contains only what differs.
+direnv then loads the merged result when you enter the project.
+
+```bash
+rsenv env envrc $RSENV_VAULT/envs/local.env    # switch this project to local
+direnv allow                                   # confirm the change
+```
+
+![Demo: entering the project loads its variables, env envrc switches the environment, leaving unloads them](https://raw.githubusercontent.com/sysid/rs-env/main/doc/demo-env.gif)
 
 ## The idea
 
-Env files inherit from each other, so a value is written once:
+The first line of a file, `# rsenv: base.env`, names its parent:
 
 ![Environment hierarchy: base.env with children local, test, cloud; cloud with staging and prod](https://raw.githubusercontent.com/sysid/rs-env/main/doc/diagrams/env-tree.svg)
 

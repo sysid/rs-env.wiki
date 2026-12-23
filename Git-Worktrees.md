@@ -1,5 +1,7 @@
 # Git Worktrees
 
+You only need this page if you use `git worktree`.
+
 `git worktree add` gives you a second checkout of the same repo. Its vault is still main's: a
 vault holds one swapped-in copy per host, and that copy lives in the main checkout. So a
 worktree **borrows** main's files through symlinks and never swaps itself.
