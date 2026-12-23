@@ -101,12 +101,10 @@ A vault's `.rsenv.toml` adds patterns or removes them (`"!yaml"`):
 file_extensions_enc = ["yaml"]     # this vault also encrypts *.yaml
 ```
 
-Vault patterns apply when rsenv knows the vault, that is when you run the command inside the
-project. A `--global` run (`sops encrypt --global`, `sops status --global`, `vault commit
---global`) uses the patterns of the directory it starts in for **every** vault, and the
-pre-commit hook runs as such a `--global` check from `~/.rsenv`. So a file covered only by a
-vault pattern is still gitignored, but a `--global` run may neither encrypt nor check it.
-Encrypt such vaults from inside their project, or put the pattern into the global config.
+Vault patterns apply to that vault only, wherever you run the command. A `--global` run (`sops
+encrypt --global`, `sops status --global`, `vault commit --global`, and with it the pre-commit
+hook) uses each vault's own config, and the global config for vaults without one. If a vault
+config cannot be read, the run fails instead of guessing the patterns.
 
 ## How .gitignore keeps plaintext out
 

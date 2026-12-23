@@ -31,7 +31,6 @@ gpg_key = "60A4..."            # or age_key = "age1..."
 file_extensions_enc = ["env", "envrc"]   # default; encrypt *.env, *.envrc
 file_names_enc = []                      # exact names, e.g. "dot.pypirc"
 file_extensions_dec = ["enc"]
-file_names_dec = []
 encrypt_on_commit = true       # vault commit encrypts first; --no-encrypt skips once
 
 [worktree]

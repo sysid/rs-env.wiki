@@ -19,7 +19,8 @@ its own; see [SOPS Encryption](SOPS-Encryption#when-encryption-happens).
 | Command | Does |
 |---|---|
 | `vault init [DIR] [--absolute]` | create the vault, symlink `.envrc` into it |
-| `vault reset [DIR]` | undo `init`: guarded files and `.envrc` back into the project |
+| `vault reset [DIR]` | undo `init`: guarded files and `.envrc` back into the project; refused while anything is swapped in |
+| `vault list [--check]` | every vault with its project, state and swap counts; `--check` exits 1 if any is not `ok` |
 | `vault reconnect DOT_ENVRC` | re-create the `.envrc` symlink to an existing vault |
 | `vault commit [-a] [--global] [--push] [--no-encrypt]` | sync swapped-in entries, encrypt, commit this vault to the vault repo; `--global` (needs `-a`) = every vault, one commit each |
 | `info [--check]` | vault, guarded and swapped files, worktrees, problems |
@@ -42,7 +43,7 @@ its own; see [SOPS Encryption](SOPS-Encryption#when-encryption-happens).
 | Command | Does |
 |---|---|
 | `guard add FILE [--absolute]` | move into `<vault>/guarded/`, leave a symlink |
-| `guard list` | list guarded files (vault-side names) |
+| `guard list` | list guarded files by project path |
 | `guard restore FILE` | move back, replacing the symlink |
 | `guard delete FILE... [-y]` | delete vault copy, ciphertexts and link; asks first |
 
